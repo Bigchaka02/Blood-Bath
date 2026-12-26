@@ -4,11 +4,11 @@
 //! application due a test the way `bloodbath install` would and starts each of
 //! its programs once; the results are published as `compat.json` on the
 //! `registry` release, and the registry builder copies those that describe the
-//! offered release into the index. The test also looks at how Blood built
-//! what it installed, which must be what the index says. A result only labels
+//! offered release into the index. The test also looks at which programs it
+//! installed are Blood's, which must be what the index says. A result only labels
 //! an application: a failed test never stops anyone from installing it.
 
-use crate::blood::{Build, Program};
+use crate::blood::Program;
 use crate::manifest::is_valid_binary;
 use crate::platform::{Os, Platform};
 use crate::policy::rfc3339;
@@ -33,7 +33,7 @@ pub enum Outcome {
     /// It installed, and every program it placed started.
     Starts,
     /// It did not install, a program it placed did not start, or the index
-    /// is wrong about how Blood built one.
+    /// is wrong about whether Blood compiled one.
     Fails,
 }
 
@@ -50,7 +50,7 @@ pub struct Report {
     /// Why it failed, as the installer or the program said it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
-    /// The programs it placed, and how Blood built each.
+    /// The programs it placed, and whether Blood compiled each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub programs: Vec<Program>,
 }
@@ -195,24 +195,21 @@ impl Results {
     }
 }
 
-/// What the index says wrongly about the programs `app` installs on Linux
-/// x86-64, where `found` were placed.
-pub fn disagreement(app: &App, found: &[Program]) -> Option<String> {
-    let how = |build: Option<Build>| match build {
-        Some(Build::Native) => "compiled and linked by Blood",
-        Some(Build::Mixed) => "compiled by Blood and joined with C or Rust code",
-        None => "not compiled by Blood",
-    };
-    let known = &app.meta.blood.as_ref()?.programs;
+/// What the index says wrongly about the programs `app` installs from `file`,
+/// of which `found` were placed.
+pub fn disagreement(app: &App, file: &str, found: &[Program]) -> Option<String> {
+    let known = &app.meta.blood.iter().find(|f| f.file == file)?.programs;
     found
         .iter()
         .find_map(|p| match known.iter().find(|k| k.name == p.name) {
             None => Some(format!("it installed {}, which the index does not know", p.name)),
-            Some(k) if k.build != p.build => Some(format!(
-                "{} is {}, but the index says {}",
-                p.name,
-                how(p.build),
-                how(k.build)
+            Some(k) if k.blood && !p.blood => Some(format!(
+                "{} was not compiled by Blood, but the index says it was",
+                p.name
+            )),
+            Some(k) if p.blood && !k.blood => Some(format!(
+                "{} was compiled by Blood, but the index says it was not",
+                p.name
             )),
             Some(_) => None,
         })
@@ -344,39 +341,44 @@ mod tests {
         }
     }
 
-    fn program(name: &str, build: Option<Build>) -> Program {
+    fn program(name: &str, blood: bool) -> Program {
         Program {
             name: name.into(),
-            build,
+            blood,
             size: 0,
         }
     }
 
     #[test]
-    fn the_index_must_be_right_about_how_blood_built_what_was_installed() {
+    fn the_index_must_be_right_about_what_blood_compiled() {
         let mut app = app();
+        const FILE: &str = "tool-x86_64-unknown-linux-gnu.tar.gz";
         assert_eq!(
-            disagreement(&app, &[program("tool", None)]),
+            disagreement(&app, FILE, &[program("tool", false)]),
             None,
-            "the index says nothing"
+            "it says nothing"
         );
-        app.meta.blood = Some(crate::blood::Download {
-            file: "tool-x86_64-unknown-linux-gnu.tar.gz".into(),
-            programs: vec![program("tool", Some(Build::Native)), program("helper", None)],
-        });
-        let same = [program("tool", Some(Build::Native)), program("helper", None)];
-        assert_eq!(disagreement(&app, &same), None);
+        app.meta.blood = vec![crate::blood::Download {
+            file: FILE.into(),
+            programs: vec![program("tool", true), program("helper", false)],
+        }];
+        let same = [program("tool", true), program("helper", false)];
+        assert_eq!(disagreement(&app, FILE, &same), None);
         for (found, why) in [
             (
-                program("tool", None),
-                "tool is not compiled by Blood, but the index says compiled and linked by Blood",
+                program("tool", false),
+                "tool was not compiled by Blood, but the index says it was",
             ),
             (
-                program("other", None),
+                program("helper", true),
+                "helper was compiled by Blood, but the index says it was not",
+            ),
+            (
+                program("other", false),
                 "it installed other, which the index does not know",
             ),
         ] {
-            assert_eq!(disagreement(&app, &[found]).as_deref(), Some(why));
+            assert_eq!(disagreement(&app, FILE, &[found]).as_deref(), Some(why));
         }
     }
 
@@ -446,7 +448,7 @@ mod tests {
         assert!(Results::parse(serde_json::to_string(&bad).unwrap().as_bytes()).is_err());
 
         let mut bad = ok.clone();
-        bad.apps.get_mut("tool").unwrap()[0].programs = vec![program("../tool", None)];
+        bad.apps.get_mut("tool").unwrap()[0].programs = vec![program("../tool", false)];
         assert!(Results::parse(serde_json::to_string(&bad).unwrap().as_bytes()).is_err());
 
         let mut bad = ok.clone();

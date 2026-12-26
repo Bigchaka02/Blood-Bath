@@ -15,7 +15,7 @@ pub(super) const TO_REPO: &str = r#"referrerpolicy="origin""#;
 pub(super) const SAFETY: &str = "BloodBath checks where software comes from, not what it does. Being open source or written in Blood does not make software safe.";
 pub(super) const PRIVACY: &str =
     "No accounts, cookies or tracking. Search runs in your browser and nothing you type leaves it.";
-/// The systems BloodBath and its apps run on.
+/// The systems BloodBath itself runs on.
 pub(super) const RUNS_ON: &str = "Linux on x86-64; on Windows, inside WSL2";
 
 /// How to build BloodBath, for as long as it has no release: what the window

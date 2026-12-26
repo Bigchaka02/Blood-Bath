@@ -4,14 +4,13 @@ use bloodbath_core::assets::{self, Filter, Format, Resolution};
 use bloodbath_core::github;
 use bloodbath_core::manifest::{Kind, Manifest, Source};
 use bloodbath_core::pkgmgr::Manager;
-use bloodbath_core::platform::{Os, Platform};
+use bloodbath_core::platform::{Arch, Os, Platform};
 use bloodbath_core::virustotal;
 
 /// The files of `release` that the index keeps, the systems they install on,
-/// and one line per target for the log. Of an application that is what Linux
-/// x86-64 installs, its checksums and its signature: Blood compiles for
-/// nothing else, so a file for another system came out of another compiler,
-/// and nobody here reads, scans or runs it.
+/// and one line per target for the log. Of an application that is one file
+/// for each system in `Platform::runs_what_blood_makes`, with its checksums
+/// and its signature: nobody here reads or scans a file for another system.
 pub(super) struct Files {
     pub(super) assets: Vec<assets::Asset>,
     pub(super) platforms: Vec<Os>,
@@ -44,24 +43,19 @@ fn distro_package(assets: &[assets::Asset], target: Platform, filter: Filter) ->
 pub(super) fn files(m: &Manifest, release: Option<&github::Release>) -> Result<Files, String> {
     let mut lines = Vec::new();
     let all_assets = release.map(|r| r.assets()).unwrap_or_default();
+    let application = m.kind == Kind::Application;
+    // A Mac with Apple silicon would run it, but its own file is wanted.
+    let for_intel_macs = |t: &assets::Traits| t.os == Some(Os::Macos) && t.arch == Some(Arch::X86_64);
 
     let mut assets_kept: Vec<_> = all_assets
         .iter()
         .filter(|a| {
             let t = assets::classify(&a.name);
-            !t.excluded && t.os.is_some()
+            !t.excluded && t.os.is_some() && !(application && for_intel_macs(&t))
         })
         .cloned()
         .collect();
-    let checks_of = |a: &assets::Asset| {
-        let mut checks: Vec<_> = assets::checksum_candidates(&all_assets, &a.name)
-            .into_iter()
-            .cloned()
-            .collect();
-        checks.extend(assets::signature_for(&all_assets, &a.name).cloned());
-        checks
-    };
-    let extra: Vec<_> = assets_kept.iter().flat_map(&checks_of).collect();
+    let extra: Vec<_> = assets_kept.iter().flat_map(|a| checks_of(a, &all_assets)).collect();
     for e in extra {
         if !assets_kept.contains(&e) {
             assets_kept.push(e);
@@ -78,9 +72,8 @@ pub(super) fn files(m: &Manifest, release: Option<&github::Release>) -> Result<F
         }
     }
 
-    let application = m.kind == Kind::Application;
     let mut platforms = Vec::new();
-    for os in Os::ALL.into_iter().filter(|os| !application || *os == Os::Linux) {
+    for os in Os::ALL {
         let mut ok = false;
         let looked_at = |p: &&Platform| p.os == os && (!application || p.runs_what_blood_makes());
         for target in Platform::TARGETS.iter().filter(looked_at) {
@@ -140,13 +133,8 @@ pub(super) fn files(m: &Manifest, release: Option<&github::Release>) -> Result<F
     }
 
     if application {
-        assets_kept = linux_file(m, &assets_kept)
-            .map(|file| {
-                let mut kept = checks_of(&file);
-                kept.insert(0, file);
-                kept
-            })
-            .unwrap_or_default();
+        let names: Vec<String> = downloads(m, &assets_kept).into_iter().map(|d| d.name).collect();
+        assets_kept = with_checks(&all_assets, &names);
     }
 
     Ok(Files {
@@ -154,6 +142,28 @@ pub(super) fn files(m: &Manifest, release: Option<&github::Release>) -> Result<F
         platforms,
         lines,
     })
+}
+
+/// The checksum and signature files for `file` among `all`.
+fn checks_of(file: &assets::Asset, all: &[assets::Asset]) -> Vec<assets::Asset> {
+    assets::checksum_candidates(all, &file.name)
+        .into_iter()
+        .chain(assets::signature_for(all, &file.name))
+        .cloned()
+        .collect()
+}
+
+/// The files of `all` with these names, each followed by its checks.
+pub(super) fn with_checks(all: &[assets::Asset], names: &[String]) -> Vec<assets::Asset> {
+    let mut kept: Vec<assets::Asset> = Vec::new();
+    for file in names.iter().filter_map(|n| all.iter().find(|a| a.name == *n)) {
+        for a in std::iter::once(file.clone()).chain(checks_of(file, all)) {
+            if !kept.contains(&a) {
+                kept.push(a);
+            }
+        }
+    }
+    kept
 }
 
 /// The filter `files` and clients use for `os`; `None` when the platform
@@ -193,31 +203,53 @@ pub(super) fn offered_files(m: &Manifest, assets: &[assets::Asset]) -> Vec<asset
     offered
 }
 
-/// What Linux x86-64 downloads, from the release or a fixed URL.
-pub(super) struct LinuxDownload {
+/// What an application downloads on one system, from the release or a fixed URL.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Download {
+    pub(super) platform: Platform,
     pub(super) name: String,
     pub(super) url: String,
     pub(super) format: Format,
     pub(super) sha256: Option<String>,
 }
 
+/// The download for each system that runs what Blood makes, if one fits.
+pub(super) fn downloads(m: &Manifest, assets: &[assets::Asset]) -> Vec<Download> {
+    Platform::TARGETS
+        .into_iter()
+        .filter(|p| p.runs_what_blood_makes())
+        .filter_map(|p| download(m, assets, p))
+        .collect()
+}
+
 /// `None` when it installs from a package manager, or nothing fits.
-pub(super) fn linux_download(m: &Manifest, assets: &[assets::Asset]) -> Option<LinuxDownload> {
-    if let Some(o) = m.install.get(&Os::Linux)
+fn download(m: &Manifest, assets: &[assets::Asset], platform: Platform) -> Option<Download> {
+    if let Some(o) = m.install.get(&platform.os)
         && let Ok(Source::Url(format)) = o.source()
     {
         let url = o.url.clone()?;
-        return Some(LinuxDownload {
+        return Some(Download {
+            platform,
             name: bloodbath_core::manifest::url_file_name(&url).to_string(),
             sha256: o.sha256.as_deref().map(str::to_ascii_lowercase),
             url,
             format,
         });
     }
-    let file = linux_file(m, assets)?;
+    // A plain build before a .deb or .rpm.
+    let file =
+        [(false, false), (true, false), (false, true)]
+            .into_iter()
+            .find_map(|(deb, rpm)| {
+                match assets::resolve(assets, platform, release_filter(m, platform.os, deb, rpm)?) {
+                    Resolution::Selected { asset, .. } => Some(asset.clone()),
+                    _ => None,
+                }
+            })?;
     // The manifest's `type` settles it, as in `assets::resolve`.
-    let stated = release_filter(m, Os::Linux, true, true)?.format;
-    Some(LinuxDownload {
+    let stated = release_filter(m, platform.os, true, true)?.format;
+    Some(Download {
+        platform,
         format: stated.or(assets::classify(&file.name).format)?,
         sha256: file
             .digest
@@ -229,21 +261,6 @@ pub(super) fn linux_download(m: &Manifest, assets: &[assets::Asset]) -> Option<L
     })
 }
 
-/// The release file Linux x86-64 installs: a plain build before a .deb or .rpm.
-pub(super) fn linux_file(m: &Manifest, assets: &[assets::Asset]) -> Option<assets::Asset> {
-    let target = Platform::TARGETS
-        .into_iter()
-        .find(|p| p.os == Os::Linux && p.arch == bloodbath_core::platform::Arch::X86_64)?;
-    [(false, false), (true, false), (false, true)]
-        .into_iter()
-        .find_map(
-            |(deb, rpm)| match assets::resolve(assets, target, release_filter(m, Os::Linux, deb, rpm)?) {
-                Resolution::Selected { asset, .. } => Some(asset.clone()),
-                _ => None,
-            },
-        )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -251,10 +268,10 @@ mod tests {
     use bloodbath_core::registry::{Index, sample};
 
     #[test]
-    fn the_file_for_linux_x86_64_has_the_type_the_manifest_states() {
+    fn a_download_has_the_type_the_manifest_states() {
         let mut app = new_project(&["tool_1.0_amd64.deb", "tool-1.0.x86_64.rpm"]);
         let download = |a: &bloodbath_core::registry::App| {
-            let f = linux_download(&a.manifest, &a.meta.assets).unwrap();
+            let f = downloads(&a.manifest, &a.meta.assets).remove(0);
             (f.name, f.format)
         };
         assert_eq!(download(&app), ("tool_1.0_amd64.deb".into(), Format::Deb));
@@ -290,7 +307,9 @@ mod tests {
         assert_eq!(
             found.lines,
             [
-                "Linux x86-64: pay-respects_0.9.0-1_amd64.deb (Debian, Ubuntu), pay-respects-0.9.0-1.x86_64.rpm (Fedora, openSUSE)"
+                "macOS ARM64: no release asset",
+                "Linux x86-64: pay-respects_0.9.0-1_amd64.deb (Debian, Ubuntu), pay-respects-0.9.0-1.x86_64.rpm (Fedora, openSUSE)",
+                "Linux ARM64: pay-respects_0.9.0-1_arm64.deb (Debian, Ubuntu), pay-respects-0.9.0-1.aarch64.rpm (Fedora, openSUSE)"
             ]
         );
     }
@@ -315,18 +334,21 @@ mod tests {
     }
 
     #[test]
-    fn an_application_keeps_only_the_file_that_was_looked_at() {
+    fn an_application_keeps_one_file_for_each_system_blood_compiles_for() {
+        const ARM: &str = "tool-aarch64-unknown-linux-musl.tar.gz";
+        const MAC: &str = "tool-macos-arm64.zip";
         let release = release(&[
             TAR,
             &format!("{TAR}.sha256"),
             "SHA256SUMS",
             "tool-x86_64.AppImage",
             "tool_0.9.0_amd64.deb",
-            "tool-aarch64-unknown-linux-musl.tar.gz",
+            ARM,
             "tool-x86_64-pc-windows-msvc.zip",
-            // Which of these a Mac should get does not matter any more.
-            "tool-one-macos.zip",
-            "tool-two-macos.zip",
+            MAC,
+            // Which of these an Intel Mac should get does not matter.
+            "tool-one-x86_64-macos.zip",
+            "tool-two-x86_64-macos.zip",
         ]);
         let manifest = |kind| {
             let text =
@@ -335,10 +357,15 @@ mod tests {
         };
         let found = files(&manifest(""), Some(&release)).unwrap();
         let kept: Vec<_> = found.assets.iter().map(|a| a.name.as_str()).collect();
-        assert_eq!(kept, [TAR, &format!("{TAR}.sha256"), "SHA256SUMS"]);
+        assert_eq!(kept, [MAC, "SHA256SUMS", TAR, &format!("{TAR}.sha256"), ARM]);
+        assert_eq!(found.platforms, [Os::Macos, Os::Linux]);
         assert_eq!(
-            (found.platforms, found.lines),
-            (vec![Os::Linux], vec![format!("Linux x86-64: {TAR}")])
+            found.lines,
+            [
+                format!("macOS ARM64: {MAC}"),
+                format!("Linux x86-64: {TAR}"),
+                format!("Linux ARM64: {ARM}")
+            ]
         );
 
         let library = files(&manifest("kind = \"library\"\n"), Some(&release));

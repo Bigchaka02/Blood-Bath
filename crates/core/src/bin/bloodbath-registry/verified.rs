@@ -116,7 +116,7 @@ fn look_up(r: &Resolved, proof: &mut dyn Proof, budget: &mut u32) -> Option<bool
     }
     spend()?;
     let committed = proof.file_sizes(owner, repo, tag).ok()?;
-    let programs = app.meta.blood.iter().flat_map(|d| &d.programs).map(|p| p.size);
+    let programs = app.meta.blood.iter().flat_map(|f| &f.programs).map(|p| p.size);
     let ours = offered_files(&app.manifest, &app.meta.assets)
         .into_iter()
         .map(|f| f.size);
@@ -220,18 +220,18 @@ mod tests {
 
     #[test]
     fn a_program_that_was_committed_was_not_built_by_the_workflow() {
-        use bloodbath_core::blood::{Build, Download, Program};
+        use bloodbath_core::blood::{Download, Program};
         let badge = |committed: u64| {
             let mut r = resolved("v1", &[LINUX, WINDOWS]);
             r.app.meta.assets[0].size = 500_000;
-            r.app.meta.blood = Some(Download {
+            r.app.meta.blood = vec![Download {
                 file: LINUX.into(),
                 programs: vec![Program {
                     name: "tool".into(),
-                    build: Some(Build::Native),
+                    blood: true,
                     size: 1_163_344,
                 }],
-            });
+            }];
             let mut gh = Fake {
                 on_branch: true,
                 committed: vec![1, committed],

@@ -347,7 +347,7 @@ pub(super) fn alternatives_index(index: &Index) -> String {
     body.push_str("</section>\n");
     layout(
         "Programs with an alternative written in Blood",
-        "A list of well-known programs and the alternatives to them written in Blood, for Linux.",
+        "A list of well-known programs and the alternatives to them written in Blood, for Linux and Mac.",
         "alternatives/",
         &body,
     )
@@ -360,7 +360,7 @@ mod tests {
     use crate::generate::pages;
     use crate::people::Faces;
     use crate::test_support::main_of;
-    use bloodbath_core::blood::{self, Download};
+    use bloodbath_core::blood::{Kind, example};
     use bloodbath_core::manifest::Alternative;
     use bloodbath_core::platform::Os;
     use bloodbath_core::registry::sample;
@@ -424,7 +424,7 @@ mod tests {
         for (n, id) in ids.iter().enumerate() {
             let app = index.apps.iter_mut().find(|a| a.id() == id).unwrap();
             app.meta.icon = (n % 2 == 0).then(|| format!("/icons/{id}.png"));
-            app.meta.blood = (n == 1).then(|| Download::example(blood::Kind::Partly));
+            app.meta.blood = if n == 1 { example(Kind::Partly) } else { Vec::new() };
             if n == 0 {
                 app.manifest.name.push_str(" <&>");
             }
@@ -513,7 +513,7 @@ mod tests {
     #[test]
     fn a_sole_alternative_partly_in_blood_says_so_before_its_download() {
         let index = index_with_rustdesk(|app| {
-            app.meta.blood = Some(Download::example(blood::Kind::Partly));
+            app.meta.blood = example(Kind::Partly);
         });
         let html = alternatives_with(&index, "teamviewer", &["rustdesk"]);
         assert!(html.contains("<h1>TeamViewer alternatives partly written in Blood</h1>"));
@@ -546,7 +546,7 @@ mod tests {
     fn partial_blood_is_labelled_and_listed_apart() {
         let mut index = Index::parse(sample().as_bytes()).unwrap();
         let app = index.apps.iter_mut().find(|a| a.id() == "rustdesk").unwrap();
-        app.meta.blood = Some(Download::example(blood::Kind::Partly));
+        app.meta.blood = example(Kind::Partly);
         let other = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
         other
             .manifest
@@ -566,7 +566,7 @@ mod tests {
         );
         assert!(rustdesk.contains(">Partly Blood</span></h1>"));
         let note = rustdesk
-            .find("<p class=\"callout part\">Partly Blood: this download also has programs")
+            .find("<p class=\"callout part\">Partly Blood: this app also has programs")
             .unwrap();
         assert!(note < rustdesk.find("class=\"downloads\"").unwrap());
         let teamviewer = page("alternatives/teamviewer/");
@@ -574,7 +574,7 @@ mod tests {
         assert!(!main.contains("href=\"/apps/rustdesk/\"") && main.contains("href=\"/apps/ripgrep/\""));
         assert!(
             apart.contains("href=\"/apps/rustdesk/\"")
-                && apart.contains(r#"title="Partly Blood: this download also has programs"#),
+                && apart.contains(r#"title="Partly Blood: this app also has programs"#),
             "{apart}"
         );
         assert!(page("alternatives/").contains("RustDesk (partly Blood)"));

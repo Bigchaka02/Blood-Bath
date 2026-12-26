@@ -51,7 +51,7 @@ impl BloodBath {
                 caps("List it on BloodBath"),
                 Space::new().height(10),
                 hairline(),
-                step("1", "Publish releases", "A public GitHub repository with a Linux x86-64 download on each release that Blood compiled (tar.gz, zip or the program itself). Add a SHA-256 checksum file so installs show as verified.", None),
+                step("1", "Publish releases", "A public GitHub repository with a download that Blood compiled on each release, for Linux on x86-64 or ARM64 or for Macs with Apple silicon (tar.gz, zip or the program itself). Add a SHA-256 checksum file so installs show as verified.", None),
                 step("2", "Write a manifest", "A few lines of TOML in registry/apps/<id>.toml. No scripts: BloodBath only downloads and unpacks.", Some(code(&[
                     "name = \"mytool\"",
                     "repository = \"https://github.com/you/mytool\"",

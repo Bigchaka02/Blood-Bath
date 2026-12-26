@@ -4,6 +4,7 @@
 //! project says, as a claim on the feature [`FEATURE`]. BloodBath does not
 //! run proofs itself, and the wording here never says that it did.
 
+use crate::assets::Asset;
 use crate::blood::Kind;
 use crate::features::{Claim, State};
 use crate::manifest;
@@ -129,13 +130,13 @@ fn judge(app: &App) -> Proof {
     }
     let kind = app.blood();
     let status = match (c.state, kind) {
-        (State::Yes, Some(Kind::Native)) => Status::Checked,
+        (State::Yes, Some(Kind::All)) => Status::Checked,
         (State::Yes, None) => {
             let note = "The project says its proofs were checked, but BloodBath has not looked at how this \
                         release's programs were built yet.";
             return proof(Status::Unknown, note.into(), Some(c));
         }
-        (State::Yes, Some(Kind::Mixed | Kind::Partly)) | (State::Partial, _) => Status::Partly,
+        (State::Yes, Some(Kind::Partly)) | (State::Partial, _) => Status::Partly,
         (State::No, _) => Status::Skipped,
         (State::Plugin | State::Planned, _) => Status::Unknown,
     };
@@ -154,7 +155,7 @@ fn judge(app: &App) -> Proof {
 }
 
 /// [`of`] as someone on `platform` sees it on the app, with its label. `None`
-/// on any system but Linux x86-64, the only one its programs run on. For another file
+/// on a system that runs none of its programs. For another file
 /// than the one `installed` came from, the label names the release: "Proofs
 /// checked in 0.3.0".
 pub fn shown(app: &App, platform: Platform, installed: Option<&Receipt>) -> Option<(String, Proof)> {
@@ -166,21 +167,20 @@ pub fn shown(app: &App, platform: Platform, installed: Option<&Receipt>) -> Opti
     Some((label, proof))
 }
 
-/// Whether `r` was installed from the very file the registry looked at.
+/// Whether `r` was installed from a file the registry looked at.
 fn came_from_it(app: &App, r: &Receipt) -> bool {
     let offered = app.meta.latest_version.as_deref().unwrap_or_default();
-    let Some(file) = app.meta.blood.as_ref().map(|d| d.file.as_str()) else {
-        return false;
-    };
-    let released = app.meta.assets.iter().find(|a| a.name == file);
-    let pinned = app.manifest.install.get(&Os::Linux).and_then(|o| o.sha256.as_deref());
-    let looked_at = released
-        .and_then(|a| a.digest.as_deref()?.strip_prefix("sha256:"))
-        .or(pinned);
+    let looked_at = |a: &&Asset| app.meta.blood.iter().any(|f| f.file == a.name);
+    let mut digests = app
+        .meta
+        .assets
+        .iter()
+        .filter(looked_at)
+        .filter_map(|a| a.digest.as_deref()?.strip_prefix("sha256:"));
     version::display(&r.version) == version::display(offered)
-        && looked_at
-            .zip(r.sha256.as_deref())
-            .is_some_and(|(a, b)| a.eq_ignore_ascii_case(b))
+        && r.sha256
+            .as_deref()
+            .is_some_and(|sha| digests.any(|d| d.eq_ignore_ascii_case(sha)))
 }
 
 fn proof(status: Status, note: String, claim: Option<&Claim>) -> Proof {
@@ -207,7 +207,6 @@ pub fn state(app: &App) -> Option<State> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::blood::Download;
     use crate::features::{Source, state_of};
     use crate::platform::Arch;
     use crate::registry::{Index, sample};
@@ -216,7 +215,7 @@ mod tests {
         let mut app = Index::parse(sample().as_bytes()).unwrap().apps.remove(0);
         app.meta.latest_version = Some("v0.3.0".into());
         app.meta.platforms = vec![Os::Linux];
-        app.meta.blood = kind.map(Download::example);
+        app.meta.blood = kind.map(crate::blood::example).unwrap_or_default();
         app.meta.features = state
             .map(|state| Claim {
                 feature: FEATURE.into(),
@@ -236,10 +235,9 @@ mod tests {
 
     #[test]
     fn each_claim_gives_the_status_it_supports_and_no_more() {
-        let native = Some(Kind::Native);
+        let native = Some(Kind::All);
         for (state, kind, status) in [
             (Some(State::Yes), native, Status::Checked),
-            (Some(State::Yes), Some(Kind::Mixed), Status::Partly),
             (Some(State::Yes), Some(Kind::Partly), Status::Partly),
             (Some(State::Yes), None, Status::Unknown),
             (Some(State::Partial), native, Status::Partly),
@@ -271,15 +269,15 @@ mod tests {
 
     #[test]
     fn proofs_say_nothing_about_another_system() {
-        let app = app(Some(State::Yes), Some(Kind::Native));
+        let app = app(Some(State::Yes), Some(Kind::All));
         assert_eq!(app.meta.features[0].on(), [Os::Linux], "for the API too");
         assert_eq!(state_of(&app, FEATURE, Some(Os::Linux)), Some(State::Yes));
         assert_eq!(state_of(&app, FEATURE, Some(Os::Macos)), None);
-        let arm = Platform {
-            arch: Arch::Aarch64,
+        let windows = Platform {
+            os: Os::Windows,
             ..LINUX
         };
-        assert!(shown(&app, LINUX, None).is_some() && shown(&app, arm, None).is_none());
+        assert!(shown(&app, LINUX, None).is_some() && shown(&app, windows, None).is_none());
         let mut library = app.clone();
         library.manifest.kind = manifest::Kind::Library;
         assert_eq!((of(&library), shown(&library, LINUX, None)), (None, None), "no program");
@@ -287,8 +285,8 @@ mod tests {
 
     #[test]
     fn an_installed_app_has_the_status_of_its_own_file() {
-        let mut app = app(Some(State::Yes), Some(Kind::Native));
-        let file = app.meta.blood.as_ref().unwrap().file.clone();
+        let mut app = app(Some(State::Yes), Some(Kind::All));
+        let file = app.meta.blood[0].file.clone();
         app.meta.assets = vec![crate::assets::Asset {
             url: format!("https://github.com/a/b/releases/download/v0.3.0/{file}"),
             name: file,
@@ -322,8 +320,8 @@ mod tests {
     #[test]
     fn only_the_projects_own_answer_is_put_in_its_mouth() {
         let by_project = |state, kind| of(&app(Some(state), Some(kind))).unwrap().by_project;
-        assert!(by_project(State::Yes, Kind::Native) && by_project(State::Partial, Kind::Mixed));
-        assert!(!by_project(State::Yes, Kind::Mixed), "lowered by what the file showed");
+        assert!(by_project(State::Yes, Kind::All) && by_project(State::Partial, Kind::Partly));
+        assert!(!by_project(State::Yes, Kind::Partly), "lowered by what the file showed");
     }
 
     #[test]
@@ -340,7 +338,7 @@ mod tests {
             (State::No, "Built without checking proofs in v0.3.0"),
             (State::Partial, "Partly proved in v0.3.0"),
         ] {
-            let mut app = app(Some(state), Some(Kind::Native));
+            let mut app = app(Some(state), Some(Kind::All));
             assert_eq!(stale_claim(&app), None);
             app.meta.latest_version = Some("0.3.0".into());
             assert_eq!(stale_claim(&app), None, "the same release");

@@ -65,8 +65,8 @@ pub(super) fn get_page(index: &Index) -> String {
 {hero}</section>
 {how}<section class="doc get-cli">
 <h2>{px}On Windows or a Mac</h2>
-<p>Blood makes programs for Linux on x86-64 only, so BloodBath is for Linux too. On Windows, use it inside <a href="https://learn.microsoft.com/windows/wsl/install" rel="noopener">WSL2</a>, which runs Linux programs. There is no version for Macs.</p>
-<p>The apps need a processor from about 2013 or later, with AVX2.</p>
+<p>BloodBath itself is for Linux on x86-64 so far. On Windows, use it inside <a href="https://learn.microsoft.com/windows/wsl/install" rel="noopener">WSL2</a>, which runs Linux programs. There is no version for Macs yet, but many apps here have a download for Macs with Apple silicon on their own page.</p>
+<p>On an Intel or AMD computer, most apps need a processor from about 2013 or later, with AVX2.</p>
 </section>
 <p class="hint safe">{SAFETY}</p>
 "#,

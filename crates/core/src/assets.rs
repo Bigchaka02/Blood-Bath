@@ -156,9 +156,6 @@ pub enum Libc {
     Gnu,
     Musl,
     Msvc,
-    /// `linux-blood` in the place of a C library: compiled by Blood, beside
-    /// files of the same app that another compiler built.
-    Blood,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -174,26 +171,6 @@ pub struct Traits {
 
 fn tokens(n: &str) -> impl Iterator<Item = &str> {
     n.split(|c: char| !c.is_ascii_alphanumeric()).filter(|t| !t.is_empty())
-}
-
-/// `linux-blood` as the end of the platform: nothing after it, or a version,
-/// an architecture or an extension. `linux-blood-fmt` is an app's name.
-fn built_by_blood(tokens: &[&str]) -> bool {
-    let ends = |next: Option<&&str>| {
-        next.is_none_or(|t| {
-            let digits = t.strip_prefix('v').unwrap_or(t);
-            let number = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
-            number
-                || [
-                    "x86", "x64", "amd64", "tar", "tgz", "txz", "zip", "gz", "xz", "deb", "rpm", "appimage",
-                ]
-                .contains(t)
-        })
-    };
-    tokens
-        .windows(2)
-        .enumerate()
-        .any(|(i, t)| t[0].starts_with("linux") && t[1] == "blood" && ends(tokens.get(i + 2)))
 }
 
 /// `aarch64-linux-android` names Linux, but needs Android's libc. Only the
@@ -298,9 +275,7 @@ pub fn classify(name: &str) -> Traits {
         None
     };
 
-    let libc = if built_by_blood(&toks) {
-        Some(Libc::Blood)
-    } else if n.contains("musl") {
+    let libc = if n.contains("musl") {
         Some(Libc::Musl)
     } else if n.contains("msvc") {
         Some(Libc::Msvc)
@@ -414,8 +389,6 @@ pub fn resolve<'a>(assets: &'a [Asset], platform: Platform, filter: Filter<'_>) 
             continue;
         };
         let libc_score = match (platform.os, t.libc) {
-            // More than any format is worth over another.
-            (Os::Linux, Some(Libc::Blood)) => 40,
             (Os::Linux, Some(Libc::Musl)) => 3,
             (Os::Linux, Some(Libc::Gnu)) => 2,
             (Os::Windows, Some(Libc::Msvc)) => 3,
@@ -766,30 +739,6 @@ mod tests {
                 assert_eq!(asset.name, "ripgrep-14.1.1-x86_64-pc-windows-msvc.zip");
             }
             other => panic!("{other:?}"),
-        }
-    }
-
-    #[test]
-    fn a_file_built_by_blood_goes_before_other_compilers_builds() {
-        let rjq = [
-            "rjq-v0.3.0-aarch64-unknown-linux-gnu-static.tar.gz",
-            "rjq-v0.3.0-x86_64-unknown-linux-gnu-static.tar.gz",
-            "rjq-v0.3.0-x86_64-unknown-linux-gnu.tar.gz",
-            "rjq-v0.3.0-x86_64-unknown-linux-blood.tar.gz",
-        ];
-        assert_eq!(pick(&rjq, Os::Linux, Arch::X86_64).unwrap(), rjq[3]);
-        let bare = ["tool-x86_64-linux-musl.tar.gz", "tool-x86_64-linux-blood"];
-        assert_eq!(pick(&bare, Os::Linux, Arch::X86_64).unwrap(), bare[1]);
-        for name in ["tool-linux-blood-x86_64.zip", "tool-linux-blood-v1.2.0"] {
-            assert_eq!(classify(name).libc, Some(Libc::Blood), "{name}");
-        }
-        // Anywhere else it is only part of the app's name.
-        for name in [
-            "blood-mermaid-v0.7.1-x86_64-linux",
-            "blood-tool-linux-gnu-x86_64",
-            "linux-blood-fmt-x86_64.tar.gz",
-        ] {
-            assert_ne!(classify(name).libc, Some(Libc::Blood), "{name}");
         }
     }
 

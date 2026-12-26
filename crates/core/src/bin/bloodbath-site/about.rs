@@ -130,7 +130,7 @@ pub(super) fn bloodbath_ld(index: &Index) -> Vec<Value> {
         "@type": "SoftwareApplication",
         "@id": format!("{SITE}/#app"),
         "name": "BloodBath",
-        "description": "A free, open-source app store and package manager for programs written in Blood. It finds Blood alternatives to programs you use, says whether their proofs were checked, and installs them on Linux, with an MCP server and a public API for AI agents.",
+        "description": "A free, open-source app store and package manager for programs written in Blood. It finds Blood alternatives to programs you use, says whether their proofs were checked, and installs them, with an MCP server and a public API for AI agents.",
         "url": format!("{SITE}/"),
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Linux",

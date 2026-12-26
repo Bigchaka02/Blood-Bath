@@ -1,100 +1,40 @@
 //! Whether a program was compiled by Blood, read from the file itself.
-//! GitHub does not know the language, and an app written in Blood's Rust
-//! dialect has no `.rt` file, so nothing else tells for sure. Nothing here
-//! runs a program, and any bytes at all are a valid question.
+//! GitHub does not know the language, so nothing else tells for sure. Blood's
+//! compiler puts its table of source places in a section of its own in every
+//! Linux and macOS program, and `strip` leaves it there. Windows programs and
+//! WebAssembly have no such mark. Nothing here runs a program, and any bytes
+//! at all are a valid question.
 
 use serde::{Deserialize, Serialize};
 
-/// How Blood built one program.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Build {
-    /// Compiled and linked by Blood alone.
-    Native,
-    /// Compiled by Blood and joined with C or Rust code by another linker.
-    Mixed,
+/// The section Blood's compiler adds; Mach-O has it as `__blood_blame`.
+const ELF_MARK: &[u8] = b".blood_blame";
+const MACHO_MARK: &[u8; 16] = b"__blood_blame\0\0\0";
+
+/// Whether Blood compiled `program`: a Linux one for x86-64 or ARM64, or a
+/// Mac one for ARM64, also inside a universal file. Code in other languages
+/// that is linked into it cannot be told from the file.
+pub fn detect(program: &[u8]) -> bool {
+    has_elf_mark(program)
+        .or_else(|| has_macho_mark(program))
+        .or_else(|| universal_arm64(program).and_then(has_macho_mark))
+        .unwrap_or(false)
 }
 
-/// Bytes of a program [`detect`] needs to know a native one.
-#[cfg(test)]
-const NATIVE_PREFIX: usize = 480;
-
-/// How Blood built `program`, or `None` when it did not.
-pub fn detect(program: &[u8]) -> Option<Build> {
-    if program.get(..6)? != b"\x7fELF\x02\x01" || u16_at(program, 18)? != 62 {
+/// `None` when this is not an ELF program or library, or a broken one.
+/// Object files, which are not programs yet, do not count.
+fn has_elf_mark(elf: &[u8]) -> Option<bool> {
+    const X86_64: u16 = 62;
+    const AARCH64: u16 = 183;
+    let program = elf.get(..6)? == b"\x7fELF\x02\x01"
+        && matches!(u16_at(elf, 16)?, 2 | 3)
+        && matches!(u16_at(elf, 18)?, X86_64 | AARCH64);
+    let size = usize::from(u16_at(elf, 58)?);
+    if !program || size < 64 {
         return None;
     }
-    if is_native(program) == Some(true) {
-        Some(Build::Native)
-    } else if has_section(program, b".blood.text") == Some(true) {
-        Some(Build::Mixed)
-    } else {
-        None
-    }
-}
-
-/// Blood's own linker writes one fixed layout: seven program headers right
-/// after the file header, and its build id right after them. It is there in
-/// a stripped file too, which can have no section names left. The first four
-/// say what to load, and a project's own tool may arrange those anew, as
-/// Bob's does since 1.2.1: they may be any mix, and the rest must be Blood's.
-fn is_native(elf: &[u8]) -> Option<bool> {
-    const LOAD: u32 = 1;
-    const DYNAMIC: u32 = 2;
-    const NOTE: u32 = 4;
-    const PHDR: u32 = 6;
-    const GNU_STACK: u32 = 0x6474_e551;
-    const R: u32 = 4;
-    const RW: u32 = 6;
-    /// The headers that say what to load, and those after them.
-    const LOADED: usize = 4;
-    const REST: [(u32, u32); 3] = [(DYNAMIC, R), (GNU_STACK, RW), (NOTE, R)];
-    const HEADERS: usize = LOADED + REST.len();
-    const HEADERS_AT: usize = 64;
-    const HEADER_SIZE: usize = 56;
-    const NOTE_AT: usize = 456;
-    // namesz 4, descsz 8, NT_GNU_BUILD_ID.
-    const BUILD_ID: &[u8] = b"\x04\0\0\0\x08\0\0\0\x03\0\0\0GNU\0";
-
-    let header = u16_at(elf, 16)? == 3
-        && u64_at(elf, 32)? == HEADERS_AT as u64
-        && usize::from(u16_at(elf, 54)?) == HEADER_SIZE
-        && usize::from(u16_at(elf, 56)?) == HEADERS;
-    if !header {
-        return Some(false);
-    }
-    for i in 0..HEADERS {
-        let at = HEADERS_AT + i * HEADER_SIZE;
-        let (kind, flags) = (u32_at(elf, at)?, u32_at(elf, at + 4)?);
-        let as_blood_does = match i.checked_sub(LOADED) {
-            None => matches!(kind, PHDR | LOAD),
-            Some(i) => (kind, flags) == REST[i],
-        };
-        if !as_blood_does {
-            return Some(false);
-        }
-    }
-    let note = HEADERS_AT + (HEADERS - 1) * HEADER_SIZE;
-    Some(
-        u64_at(elf, note + 8)? == NOTE_AT as u64
-            && u64_at(elf, note + 32)? == 24
-            && elf.get(NOTE_AT..NOTE_AT + BUILD_ID.len())? == BUILD_ID
-            && elf.len() >= NOTE_AT + 24,
-    )
-}
-
-/// Whether a program or library has a section of this name. Object files,
-/// which are not programs yet, do not count.
-fn has_section(elf: &[u8], name: &[u8]) -> Option<bool> {
-    if !matches!(u16_at(elf, 16)?, 2 | 3) {
-        return Some(false);
-    }
     let table = usize::try_from(u64_at(elf, 40)?).ok()?;
-    let size = usize::from(u16_at(elf, 58)?);
     let count = usize::from(u16_at(elf, 60)?);
-    if size < 64 {
-        return Some(false);
-    }
     let section = |i: usize| table.checked_add(i.checked_mul(size)?);
     let names = section(usize::from(u16_at(elf, 62)?))?;
     let from = usize::try_from(u64_at(elf, names.checked_add(24)?)?).ok()?;
@@ -103,9 +43,60 @@ fn has_section(elf: &[u8], name: &[u8]) -> Option<bool> {
     Some((0..count).map_while(section).any(|at| {
         u32_at(elf, at)
             .and_then(|start| names.get(start as usize..))
-            .and_then(|rest| rest.strip_prefix(name))
+            .and_then(|rest| rest.strip_prefix(ELF_MARK))
             .is_some_and(|rest| rest.first() == Some(&0))
     }))
+}
+
+const MACHO_ARM64: u32 = 0x0100_000c;
+
+/// `None` when this is not a Mac program for ARM64.
+fn has_macho_mark(macho: &[u8]) -> Option<bool> {
+    const EXECUTE: u32 = 2;
+    const SEGMENT_64: u32 = 0x19;
+    const SECTIONS_AT: usize = 72;
+    const SECTION_SIZE: usize = 80;
+    let program =
+        macho.get(..4)? == b"\xcf\xfa\xed\xfe" && u32_at(macho, 4)? == MACHO_ARM64 && u32_at(macho, 12)? == EXECUTE;
+    if !program {
+        return None;
+    }
+    let mut at = 32usize;
+    for _ in 0..u32_at(macho, 16)? {
+        let size = u32_at(macho, at.checked_add(4)?)? as usize;
+        let command = macho.get(at..at.checked_add(size)?)?;
+        // Smaller than its own header, it would be read again and again.
+        if size < 8 {
+            return None;
+        }
+        if u32_at(command, 0)? == SEGMENT_64
+            && command
+                .get(SECTIONS_AT..)?
+                .as_chunks::<SECTION_SIZE>()
+                .0
+                .iter()
+                .take(u32_at(command, 64)? as usize)
+                .any(|section| section.starts_with(MACHO_MARK) && section[16..].starts_with(b"__TEXT\0"))
+        {
+            return Some(true);
+        }
+        at += size;
+    }
+    Some(false)
+}
+
+/// The ARM64 program in a universal file, whose own header is big endian.
+fn universal_arm64(file: &[u8]) -> Option<&[u8]> {
+    if file.get(..4)? != b"\xca\xfe\xba\xbe" {
+        return None;
+    }
+    let u32_be = |at| bytes_at(file, at).map(u32::from_be_bytes);
+    // A Java class file starts the same way, with a version here.
+    let count = u32_be(4)?.min(16) as usize;
+    (0..count).map(|i| 8 + i * 20).find_map(|entry| {
+        let (from, len) = (u32_be(entry + 8)? as usize, u32_be(entry + 12)? as usize);
+        (u32_be(entry)? == MACHO_ARM64).then(|| file.get(from..from.checked_add(len)?))?
+    })
 }
 
 fn bytes_at<const N: usize>(bytes: &[u8], at: usize) -> Option<[u8; N]> {
@@ -128,9 +119,8 @@ fn u64_at(bytes: &[u8], at: usize) -> Option<u64> {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Program {
     pub name: String,
-    /// `None`: not compiled by Blood.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub build: Option<Build>,
+    /// Compiled by Blood.
+    pub blood: bool,
     /// In bytes. 0: not recorded.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub size: u64,
@@ -145,14 +135,13 @@ impl Program {
     pub fn read(name: String, bytes: &[u8]) -> Program {
         Program {
             name,
-            build: detect(bytes),
+            blood: detect(bytes),
             size: bytes.len() as u64,
         }
     }
 }
 
-/// What the registry builder found in the file an app installs on Linux
-/// x86-64, the only system Blood compiles for.
+/// What the registry builder found in one file an app offers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Download {
     pub file: String,
@@ -160,15 +149,12 @@ pub struct Download {
     pub programs: Vec<Program>,
 }
 
-/// A whole download, in one word.
+/// All files of an app, in one word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// Every program was compiled and linked by Blood.
-    Native,
-    /// Every program was compiled by Blood, at least one of them joined with
-    /// C or Rust code.
-    Mixed,
+    /// Blood compiled every program.
+    All,
     /// Some programs are not Blood's.
     Partly,
 }
@@ -177,143 +163,155 @@ impl Kind {
     /// How the app was built, for a fact on its page.
     pub fn label(self) -> &'static str {
         match self {
-            Kind::Native => "Blood, native",
-            Kind::Mixed => "Blood with C or Rust code",
-            Kind::Partly => "Only partly Blood",
+            Kind::All => "Blood only",
+            Kind::Partly => "Partly Blood",
         }
     }
 }
 
-impl Download {
-    /// `None` when no program in it is Blood's; the registry refuses those.
-    pub fn kind(&self) -> Option<Kind> {
-        let has = |build| self.programs.iter().any(|p| p.build == build);
-        match (has(Some(Build::Native)), has(Some(Build::Mixed)), has(None)) {
-            (false, false, _) => None,
-            (_, _, true) => Some(Kind::Partly),
-            (_, true, false) => Some(Kind::Mixed),
-            (true, false, false) => Some(Kind::Native),
-        }
-    }
+/// `None` when no program in `files` is Blood's; the registry refuses those.
+pub fn kind(files: &[Download]) -> Option<Kind> {
+    let is = |blood| files.iter().flat_map(|f| &f.programs).any(|p| p.blood == blood);
+    is(true).then(|| if is(false) { Kind::Partly } else { Kind::All })
+}
 
-    /// The programs `keep` picks, by name: "a, b and c".
-    pub fn names(&self, keep: impl Fn(Option<Build>) -> bool) -> String {
+/// The programs in `files` that are Blood's, or are not, by name: "a, b and c".
+pub fn names(files: &[Download], blood: bool) -> String {
+    let mut names: Vec<String> = Vec::new();
+    for p in files.iter().flat_map(|f| &f.programs).filter(|p| p.blood == blood) {
         // From the app's archive, by way of an index.
-        let names: Vec<String> = self
-            .programs
-            .iter()
-            .filter(|p| keep(p.build))
-            .map(|p| crate::api::clean(&p.name, 64))
-            .collect();
-        match names.split_last() {
-            Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
-            _ => names.concat(),
+        let name = crate::api::clean(&p.name, 64);
+        if !names.contains(&name) {
+            names.push(name);
         }
     }
+    match names.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => names.concat(),
+    }
+}
 
-    /// A download of this kind, for tests.
-    #[doc(hidden)]
-    pub fn example(kind: Kind) -> Download {
-        let program = |name: &str, build| Program {
-            name: name.into(),
-            build,
-            size: 0,
-        };
-        Download {
-            file: "tool-x86_64-linux.tar.gz".into(),
-            programs: match kind {
-                Kind::Native => vec![program("tool", Some(Build::Native))],
-                Kind::Mixed => vec![program("tool", Some(Build::Mixed))],
-                Kind::Partly => vec![program("tool", Some(Build::Native)), program("helper", None)],
-            },
-        }
+/// The files of an app of this kind, for tests.
+#[doc(hidden)]
+pub fn example(kind: Kind) -> Vec<Download> {
+    let program = |name: &str, blood| Program {
+        name: name.into(),
+        blood,
+        size: 0,
+    };
+    let mut programs = vec![program("tool", true)];
+    if kind == Kind::Partly {
+        programs.push(program("helper", false));
     }
+    vec![Download {
+        file: "tool-x86_64-linux.tar.gz".into(),
+        programs,
+    }]
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// The first 480 bytes of real programs; `rust-` ones are controls.
-    fn prefixes() -> Vec<(String, Vec<u8>)> {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/elf");
-        let mut found: Vec<_> = std::fs::read_dir(dir)
-            .unwrap()
-            .map(|e| e.unwrap())
-            .map(|e| (e.file_name().into_string().unwrap(), std::fs::read(e.path()).unwrap()))
-            .collect();
-        found.sort();
-        found
-    }
+    /// Real programs cut down to their headers and section table.
+    const BLOOD: &[u8] = include_bytes!("../tests/data/elf/blood");
+    const OTHER: &[u8] = include_bytes!("../tests/data/elf/other");
 
-    /// A program with these section names and nothing else.
-    fn elf(kind: u16, sections: &[&str]) -> Vec<u8> {
-        let mut names = vec![0];
-        let mut starts = vec![0u32];
-        for s in sections.iter().chain(&[".shstrtab"]) {
-            starts.push(names.len() as u32);
-            names.extend(s.bytes().chain([0]));
-        }
-        let table = 64 + names.len();
+    fn elf(kind: u16, machine: u16, section: &str) -> Vec<u8> {
+        let names = format!("\0{section}\0");
         let mut out = vec![0; 64];
         out[..6].copy_from_slice(b"\x7fELF\x02\x01");
         out[16..18].copy_from_slice(&kind.to_le_bytes());
-        out[18..20].copy_from_slice(&62u16.to_le_bytes());
-        out[40..48].copy_from_slice(&(table as u64).to_le_bytes());
-        out[58..60].copy_from_slice(&64u16.to_le_bytes());
-        out[60..62].copy_from_slice(&(starts.len() as u16).to_le_bytes());
-        out[62..64].copy_from_slice(&(starts.len() as u16 - 1).to_le_bytes());
-        out.extend(&names);
-        for start in starts {
-            let mut header = [0; 64];
-            header[..4].copy_from_slice(&start.to_le_bytes());
-            header[24..32].copy_from_slice(&64u64.to_le_bytes());
-            header[32..40].copy_from_slice(&(names.len() as u64).to_le_bytes());
-            out.extend(header);
+        out[18..20].copy_from_slice(&machine.to_le_bytes());
+        out[40] = 64;
+        (out[58], out[60]) = (64, 1);
+        let mut header = [0; 64];
+        header[0] = 1;
+        header[24] = 128;
+        header[32] = names.len() as u8;
+        out.extend(header);
+        out.extend(names.bytes());
+        out
+    }
+
+    /// A Mac program with these sections, in one segment each.
+    fn macho(processor: u32, sections: &[(&str, &str)]) -> Vec<u8> {
+        let name = |s: &str| {
+            let mut n = [0; 16];
+            n[..s.len()].copy_from_slice(s.as_bytes());
+            n
+        };
+        let mut out = vec![0; 32];
+        out[..4].copy_from_slice(b"\xcf\xfa\xed\xfe");
+        out[4..8].copy_from_slice(&processor.to_le_bytes());
+        out[12] = 2;
+        out[16] = sections.len() as u8;
+        for (segment, section) in sections {
+            let mut command = [0; 152];
+            (command[0], command[4], command[64]) = (0x19, 152, 1);
+            command[72..88].copy_from_slice(&name(section));
+            command[88..104].copy_from_slice(&name(segment));
+            out.extend(command);
         }
         out
     }
 
-    #[test]
-    fn real_programs_are_told_apart() {
-        let all = prefixes();
-        assert!(all.iter().filter(|(n, _)| !n.starts_with("rust-")).count() >= 3);
-        assert!(all.iter().any(|(n, _)| n.starts_with("rust-")));
-        for (name, bytes) in all {
-            assert_eq!(bytes.len(), NATIVE_PREFIX, "{name}");
-            let expected = (!name.starts_with("rust-")).then_some(Build::Native);
-            assert_eq!(detect(&bytes), expected, "{name}");
+    fn universal(programs: &[(u32, Vec<u8>)]) -> Vec<u8> {
+        let mut out = b"\xca\xfe\xba\xbe".to_vec();
+        out.extend((programs.len() as u32).to_be_bytes());
+        let mut from = 8 + programs.len() * 20;
+        for (processor, bytes) in programs {
+            for n in [*processor, 0, from as u32, bytes.len() as u32, 0] {
+                out.extend(n.to_be_bytes());
+            }
+            from += bytes.len();
         }
-    }
-
-    /// Bob 1.3 has its own four headers that say what to load, and no others.
-    #[test]
-    fn a_header_that_is_not_bloods_is_not_native() {
-        let bob = include_bytes!("../tests/data/elf/bob-1.3");
-        for header in 0..7 {
-            let mut other = bob.to_vec();
-            other[64 + header * 56..][..4].copy_from_slice(&0x6474_e552_u32.to_le_bytes());
-            assert_eq!(detect(&other), None, "GNU_RELRO as header {header}");
-        }
+        out.extend(programs.iter().flat_map(|(_, b)| b));
+        out
     }
 
     #[test]
-    fn a_program_joined_with_other_code_is_mixed() {
-        assert_eq!(detect(&elf(3, &[".text", ".blood.text"])), Some(Build::Mixed));
-        assert_eq!(detect(&elf(2, &[".blood.text"])), Some(Build::Mixed));
-        assert_eq!(detect(&elf(3, &[".text", ".blood.text.cold", "x.blood.text"])), None);
-        assert_eq!(detect(&elf(1, &[".blood.text"])), None, "an object file");
+    fn programs_are_told_apart_on_each_system() {
+        const X86_64_MAC: u32 = 0x0100_0007;
+        let marked = &[("__PAGEZERO", ""), ("__TEXT", "__blood_blame")];
+        let mac = macho(MACHO_ARM64, marked);
+        let intel = macho(X86_64_MAC, marked);
+        for (program, bloods, what) in [
+            (BLOOD.to_vec(), true, "a real Linux program"),
+            (OTHER.to_vec(), false, "a real C program"),
+            (elf(2, 183, ".blood_blame"), true, "Linux ARM64"),
+            (elf(3, 62, ".blood_blame2"), false, "another section"),
+            (elf(3, 40, ".blood_blame"), false, "32-bit ARM"),
+            (elf(1, 62, ".blood_blame"), false, "an object file"),
+            (mac.clone(), true, "a Mac program"),
+            (macho(MACHO_ARM64, &[("__TEXT", "__text")]), false, "a C Mac program"),
+            (
+                macho(MACHO_ARM64, &[("__DATA", "__blood_blame")]),
+                false,
+                "another segment",
+            ),
+            (intel.clone(), false, "a program for Intel Macs"),
+            (
+                universal(&[(X86_64_MAC, intel.clone()), (MACHO_ARM64, mac.clone())]),
+                true,
+                "a universal Mac program",
+            ),
+            (
+                universal(&[(X86_64_MAC, intel)]),
+                false,
+                "a universal one for Intel only",
+            ),
+            (b"#!/bin/sh\n".to_vec(), false, "a script"),
+            (Vec::new(), false, "nothing"),
+        ] {
+            assert_eq!(detect(&program), bloods, "{what}");
+        }
     }
 
     #[test]
-    fn broken_files_are_not_bloods_and_never_panic() {
-        assert_eq!(detect(b""), None);
-        assert_eq!(detect(b"#!/bin/sh\n"), None);
-        let native = prefixes().remove(0).1;
-        for len in 0..native.len() {
-            assert_eq!(detect(&native[..len]), None, "cut at {len}");
-        }
-        for good in [native, elf(3, &[".text", ".blood.text"])] {
+    fn broken_files_never_panic() {
+        let mac = macho(MACHO_ARM64, &[("__TEXT", "__text"), ("__TEXT", "__blood_blame")]);
+        for good in [BLOOD.to_vec(), mac.clone(), universal(&[(MACHO_ARM64, mac)])] {
             for len in 0..good.len() {
                 detect(&good[..len]);
             }
@@ -331,16 +329,19 @@ mod tests {
     }
 
     #[test]
-    fn a_download_is_as_good_as_its_programs() {
-        for kind in [Kind::Native, Kind::Mixed, Kind::Partly] {
-            assert_eq!(Download::example(kind).kind(), Some(kind));
+    fn an_app_is_as_good_as_its_programs() {
+        for k in [Kind::All, Kind::Partly] {
+            assert_eq!(kind(&example(k)), Some(k));
         }
-        let mut d = Download::example(Kind::Partly);
-        assert_eq!(d.names(|b| b.is_none()), "helper");
-        assert_eq!(d.names(|_| true), "tool and helper");
-        d.programs[0].build = None;
-        assert_eq!(d.kind(), None);
-        d.programs.clear();
-        assert_eq!(d.kind(), None);
+        let mut files = example(Kind::All);
+        files.extend(example(Kind::Partly));
+        assert_eq!(kind(&files), Some(Kind::Partly), "one of its files is enough");
+        assert_eq!(names(&files, true), "tool");
+        assert_eq!(names(&files, false), "helper");
+        files[0].programs[0].blood = false;
+        assert_eq!(names(&files, false), "tool and helper");
+        files[1].programs[0].blood = false;
+        assert_eq!(kind(&files), None);
+        assert_eq!(kind(&[]), None);
     }
 }

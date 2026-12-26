@@ -417,7 +417,7 @@ mod tests {
         assert_eq!(f.len(), 2);
         assert!(f[0].contains("`src/sync.rs:1`: sends to discord.com/api/webhooks"));
         assert!(f[1].contains("credentials store (Login Data)"));
-        for name in ["src/x.rs", "src/x.rt", "native/x.c"] {
+        for name in ["src/x.rs", "src/x.blood", "native/x.c"] {
             let f = flags(name, "let u = \"https://webhook.site/abc\";", Priority::Other);
             assert_eq!(f.len(), 1, "{name}");
         }

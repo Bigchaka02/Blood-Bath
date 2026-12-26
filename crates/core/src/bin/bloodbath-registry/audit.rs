@@ -392,7 +392,7 @@ fn tip(check: &str, outcome: Outcome) -> Option<&'static str> {
              (for Microsoft Defender, [submit the file](https://www.microsoft.com/en-us/wdsi/filesubmission))."
         }
         super::compiled::COMPILED => {
-            "release a Linux x86-64 program that `blood build` made. `bloodbath-registry inspect <file>` says \
+            "release a Linux or Apple silicon program that `blood build` made. `bloodbath-registry inspect <file>` says \
              what a file is before you publish it."
         }
         FLAGS => "each one is a pattern malware uses. Remove it if you can; if the app needs it, say why here.",

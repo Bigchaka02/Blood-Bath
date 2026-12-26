@@ -225,7 +225,7 @@ pub(super) fn home(index: &Index) -> String {
 <div class="hero-in wrap">
 <div class="pitch">
 <h1 id="hero-title">Software written in <span class="name">Blood</span>, ready to run.</h1>
-<p class="lede">The BloodBath store has {n} free apps written in Blood, for Linux.</p>
+<p class="lede">The BloodBath store has {n} free apps written in Blood, for Linux and Mac.</p>
 <form role="search" action="/" method="get" class="search">
 <label class="sr" for="q">Search by the program you use</label>
 {search}<input id="q" name="q" type="search" placeholder="Search a program you use, like jq" autocomplete="off" autofocus role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"><kbd aria-hidden="true">/</kbd>
@@ -307,7 +307,7 @@ pub(super) fn home(index: &Index) -> String {
     body.push_str(&json_ld(graph));
     layout(
         "BloodBath: find and install Blood alternatives to the apps you use",
-        "Free, open-source app store for apps written in Blood. Find Blood alternatives to jq, gzip or Hugo, see whose proofs were checked, and install them on Linux.",
+        "Free, open-source app store for apps written in Blood. Find Blood alternatives to jq, gzip or Hugo, see whose proofs were checked, and install them.",
         "",
         &body,
     )

@@ -64,6 +64,9 @@ pub fn sample() -> String {
 /// the whole app: a cached download newer than any snapshot.
 #[doc(hidden)]
 pub fn cache_sample(paths: &Paths) {
+    // Tests that run at once share the file: none may read half of it.
+    static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _writing = WRITING.lock();
     let file = cache_file(paths, DEFAULT_URL);
     if !file.exists() {
         let mut index = Index::parse(sample().as_bytes()).unwrap();
@@ -167,14 +170,14 @@ pub struct Meta {
     pub repo_id: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner_id: Option<u64>,
-    /// How Blood built the programs in the offered Linux x86-64 file, read
-    /// from the file by the registry builder. `None`: not looked up yet.
+    /// Which programs in each offered file Blood compiled, read from the
+    /// files by the registry builder. Empty: not looked at yet.
     #[serde(
         default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::features::lenient_one"
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "crate::features::lenient"
     )]
-    pub blood: Option<blood::Download>,
+    pub blood: Vec<blood::Download>,
     /// When GitHub created the repository (RFC 3339).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_at: Option<String>,
@@ -271,9 +274,9 @@ impl App {
         self.unofficial()
             .map(|s| format!("Unofficial {s} client: not made or approved by {s}."))
     }
-    /// How Blood built its programs; `None` when nobody has looked.
+    /// Whether Blood compiled all its programs; `None` when nobody has looked.
     pub fn blood(&self) -> Option<blood::Kind> {
-        self.meta.blood.as_ref()?.kind()
+        blood::kind(&self.meta.blood)
     }
     /// Listed and labelled, but Transfuse never suggests it as a replacement.
     pub fn partial_blood(&self) -> bool {
@@ -453,11 +456,12 @@ impl App {
         })
     }
     pub fn partial_blood_note(&self) -> Option<String> {
-        let download = self.meta.blood.as_ref().filter(|_| self.partial_blood())?;
-        Some(format!(
-            "Partly Blood: this download also has programs that Blood did not compile: {}.",
-            download.names(|build| build.is_none())
-        ))
+        self.partial_blood().then(|| {
+            format!(
+                "Partly Blood: this app also has programs that Blood did not compile: {}.",
+                blood::names(&self.meta.blood, false)
+            )
+        })
     }
 }
 
@@ -1008,9 +1012,9 @@ mod tests {
     fn a_blood_answer_from_the_future_reads_as_unknown() {
         let mut v: serde_json::Value = serde_json::from_str(&sample()).unwrap();
         v["apps"][0]["meta"]["blood"] =
-            serde_json::json!({ "file": "a", "programs": [{ "name": "a", "build": "new" }] });
+            serde_json::json!([{ "file": "a", "programs": [{ "name": "a", "blood": "new" }] }]);
         let index = Index::parse(v.to_string().as_bytes()).unwrap();
-        assert_eq!(index.apps[0].meta.blood, None);
+        assert_eq!(index.apps[0].blood(), None);
     }
 
     #[test]
@@ -1151,8 +1155,7 @@ mod tests {
         let mut index = Index::parse(sample().as_bytes()).unwrap();
         let grep = index.incumbent("grep").unwrap().clone();
         let first = index.alternatives_for(&grep)[0].0.id().to_string();
-        index.apps.iter_mut().find(|a| a.id() == first).unwrap().meta.blood =
-            Some(blood::Download::example(blood::Kind::Partly));
+        index.apps.iter_mut().find(|a| a.id() == first).unwrap().meta.blood = blood::example(blood::Kind::Partly);
         let after = index.alternatives_for(&grep);
         assert_eq!(after.last().unwrap().0.id(), first);
         let app = index.app(&first).unwrap();

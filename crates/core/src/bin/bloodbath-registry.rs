@@ -9,7 +9,7 @@
 //!       repository exists, fetch its metadata and newest
 //!       release that is not blocked, check that
 //!       release-asset matching is unambiguous on every target platform and
-//!       that Blood compiled what Linux x86-64 installs (see `compiled`), and
+//!       that Blood compiled what each system installs (see `compiled`), and
 //!       write the compact index clients download.
 //!       Applications whose manifest is the same in `previous.json` are taken
 //!       from there, which saves GitHub's hourly request limit; `--full` looks
@@ -79,7 +79,7 @@
 //!       bundled index, which has none.
 //!
 //!   bloodbath-registry inspect <file>
-//!       Says of each Linux program in a local program or archive whether
+//!       Says of each Linux or Mac program in a local program or archive whether
 //!       Blood compiled it. Offline, and runs none of them. Fails when none
 //!       is Blood's, as the registry would.
 //!

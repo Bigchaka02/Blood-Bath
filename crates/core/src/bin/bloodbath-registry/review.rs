@@ -7,7 +7,7 @@
 
 use super::audit::{AppReview, Check, FileRef, Outcome, Target, plain};
 use super::compiled;
-use super::release_files::{linux_download, offered_files};
+use super::release_files::{downloads, offered_files};
 use super::resolve::enrich;
 use bloodbath_core::github;
 use bloodbath_core::manifest::{Manifest, Source};
@@ -544,11 +544,13 @@ pub fn review_one(
     let why = reason(&manifest, base.as_ref(), pr.recheck)?;
     let added = base.is_none();
     let title = format!("### `{}`\n\n", plain(&manifest.name));
-    let resolved = match enrich(manifest, policy) {
+    let mut resolved = match enrich(manifest, policy) {
         Ok(Some(r)) => r,
         Ok(None) => return Some(failed("Every recent release is blocked.".into())),
         Err(e) => return Some(failed(e)),
     };
+    // Before the rest, which is about the files that are left.
+    let looked = compiled::look(&mut resolved.app, None, policy, &mut compiled::get, None);
     let app = &resolved.app;
     let mut md = title;
     let since = app
@@ -575,7 +577,7 @@ pub fn review_one(
     let files = files(&app.manifest, &app.meta.assets);
     let (owner, repo) = app.manifest.github()?;
     let tag = app.meta.latest_version.as_deref();
-    let compiled = compiled::check(&compiled::look(app, &mut compiled::get));
+    let compiled = compiled::check(&looked, &app.meta.blood);
     let mut checks = vec![compiled, provenance(&files, owner, repo, tag, gh)];
     if app.new_project() {
         checks.push(publisher(owner, repo, now, gh));
@@ -584,8 +586,11 @@ pub fn review_one(
     // that was not scanned.
     let (check, notes) = virustotal_check(&files, vt, now);
     checks.push(check);
-    // The file whose programs `compiled` read.
-    let linux = linux_download(&app.manifest, &app.meta.assets).map(|f| FileRef {
+    // The sandbox is a Linux x86-64 machine.
+    let linux = downloads(&app.manifest, &app.meta.assets)
+        .into_iter()
+        .find(|f| f.platform.key() == "linux-x86_64");
+    let linux = linux.map(|f| FileRef {
         name: f.name,
         url: f.url,
         sha256: f.sha256,

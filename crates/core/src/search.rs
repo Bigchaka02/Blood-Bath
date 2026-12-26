@@ -1205,7 +1205,7 @@ mod tests {
         // The most starred app, which leads an equal-scored list.
         let first = search(&index, "", None)[0].app.id().to_string();
         index.apps.iter_mut().find(|a| a.id() == first).unwrap().meta.blood =
-            Some(crate::blood::Download::example(crate::blood::Kind::Partly));
+            crate::blood::example(crate::blood::Kind::Partly);
         let hits: Vec<&str> = search(&index, "partial", None).iter().map(|h| h.app.id()).collect();
         assert_eq!(hits, [first.as_str()]);
         assert_eq!(search(&index, "", None).last().unwrap().app.id(), first);

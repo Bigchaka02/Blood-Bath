@@ -277,18 +277,30 @@ fn fetch_with(
     }))
 }
 
-/// The programs [`complete`] would put on PATH on Linux from `file`, a
+/// The programs [`complete`] would put on PATH, or in a Mac app, on `os` from `file`, a
 /// download of this `format`: each name and where it is after unpacking into
 /// `content`. Runs and installs nothing.
 /// Unpacks at most `max` bytes.
-pub fn programs_in(app: &App, file: &Path, format: Format, content: &Path, max: u64) -> Result<Vec<(String, PathBuf)>> {
+pub fn programs_in(
+    app: &App,
+    file: &Path,
+    format: Format,
+    os: Os,
+    content: &Path,
+    max: u64,
+) -> Result<Vec<(String, PathBuf)>> {
     if !format.is_archive() {
         let name = app.manifest.binaries.first().map_or(app.id(), String::as_str);
         return Ok(vec![(name.to_string(), file.to_path_buf())]);
     }
     let files = archive::extract_up_to(max, file, format, content)?;
     let (content, files) = open_nested(content.to_path_buf(), files, content.join(".inner"), max)?;
-    let found = find_executables(app, &files, &content, Os::Linux);
+    if os == Os::Macos
+        && let Some(bundle) = find_app_bundle(&content)
+    {
+        return place::bundle_programs(&bundle);
+    }
+    let found = find_executables(app, &files, &content, os);
     Ok(found.into_iter().map(|p| (p.name, content.join(p.path))).collect())
 }
 

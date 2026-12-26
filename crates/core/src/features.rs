@@ -322,15 +322,6 @@ where
         .collect())
 }
 
-/// [`lenient`] for one value: what this version does not understand is not known.
-pub(crate) fn lenient_one<'de, D, T>(d: D) -> Result<Option<T>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-    T: serde::de::DeserializeOwned,
-{
-    Ok(serde_json::from_value(serde_json::Value::deserialize(d)?).ok())
-}
-
 const FEATURE_FIELDS: [&str; 6] = ["id", "name", "aliases", "applies_to", "description", "renamed_from"];
 
 /// Code hosts that serve every project: a claims file cannot name them as

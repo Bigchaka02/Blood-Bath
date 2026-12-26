@@ -22,8 +22,6 @@ use crate::dom::{data, elements, first, on};
 use crate::search::{Search, need_ids, query_for};
 
 const PAGE: usize = 24;
-/// What every listed app runs on, whatever the visitor's own computer is.
-const SYSTEM: Option<Os> = Some(Os::Linux);
 const DROP_IN: (&str, &str) = ("Drop-in for ", "Same job, same way of working.");
 const SIMILAR: (&str, &str) = ("Like ", "Covers much of the same, but works its own way.");
 
@@ -79,6 +77,8 @@ struct Unknown {
 struct Catalog {
     window: Window,
     document: Document,
+    /// The visitor's, as far as apps run on it: Linux for anyone else.
+    system: Option<Os>,
     grid: Element,
     count: Element,
     none: Empty,
@@ -110,7 +110,7 @@ struct Catalog {
     active: Cell<i64>,
 }
 
-pub fn start(window: &Window, document: &Document) {
+pub fn start(window: &Window, document: &Document, system: &str) {
     let Some(grid) = document.get_element_by_id("grid") else {
         return;
     };
@@ -154,6 +154,11 @@ pub fn start(window: &Window, document: &Document) {
         load_search(document, &fields)
     };
     let catalog = Rc::new(Catalog {
+        system: Some(if system == Os::Macos.key() {
+            Os::Macos
+        } else {
+            Os::Linux
+        }),
         window: window.clone(),
         document: document.clone(),
         shelves: elements(document.query_selector_all(".shelf")),
@@ -419,7 +424,7 @@ impl Catalog {
             return self.found(search, query);
         }
         let hits = search
-            .hits(query, SYSTEM)
+            .hits(query, self.system)
             .into_iter()
             .map(|h| Hit {
                 id: h.app.id().to_string(),
@@ -439,7 +444,7 @@ impl Catalog {
     fn found(&self, search: &Search, query: &str) -> Results {
         let q = query_for(
             query,
-            SYSTEM,
+            self.system,
             &self.category.borrow(),
             None,
             &self.need.borrow().join(","),
@@ -846,7 +851,7 @@ impl Catalog {
         if f.panel.hidden() {
             return;
         }
-        let offered = search.offered(&self.query(), &self.category.borrow(), SYSTEM);
+        let offered = search.offered(&self.query(), &self.category.borrow(), self.system);
         let all: Vec<&str> = f.rows.iter().map(|r| r.id.as_str()).collect();
         let order = arrange(&offered, &all);
         let standing: Vec<String> = elements::<Element>(f.list.query_selector_all("[data-feature]"))

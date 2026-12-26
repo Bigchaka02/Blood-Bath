@@ -18,7 +18,7 @@
         "description": "Searching for a program you use (\"jq\", \"gzip\", \"Hugo\") finds the Blood applications that replace it, with `alternative_to` set. Names, program names, categories and words from descriptions also match. Ranked the same way as `bloodbath search`. Words that name a feature (\"proofs checked\", \"vi mode\") rank apps known to have it higher and apps known to lack it lower, and words that ask to leave one out (\"without ai\") rank apps known to have it lower. Words leave no app out. `need` is strict: only apps known to have every needed feature, at least in part, are kept. A feature no claim speaks of for an app is unknown, never a no.",
         "parameters": [
           { "name": "q", "in": "query", "description": "A program to replace, an app name or keywords. Required unless `need` is given.", "schema": { "type": "string", "maxLength": 200 }, "example": "jq" },
-          { "name": "os", "in": "query", "description": "Rank apps that run on this system higher, and read feature claims for it. Programs that Blood made run on Linux only.", "schema": { "$ref": "#/components/schemas/Os" } },
+          { "name": "os", "in": "query", "description": "Rank apps that run on this system higher, and read feature claims for it. BloodBath lists Blood programs for Linux and macOS.", "schema": { "$ref": "#/components/schemas/Os" } },
           { "name": "category", "in": "query", "description": "Only apps in this category (see categories.json). `features.unknown_left_out` then counts only apps in it.", "schema": { "type": "string" } },
           { "name": "os_only", "in": "query", "description": "Only apps BloodBath can install on `os`, instead of ranking them first. Needs `os`.", "schema": { "type": "boolean" } },
           { "name": "gui", "in": "query", "description": "true: only desktop apps with a window. false: only ones without a window, such as terminal tools, services and libraries.", "schema": { "type": "boolean" } },
@@ -191,7 +191,7 @@
           "released_at": { "type": ["string", "null"], "format": "date-time" },
           "stars": { "type": ["integer", "null"], "description": "null: not known." },
           "license": { "type": ["string", "null"] },
-          "blood": { "type": ["string", "null"], "enum": ["native", "mixed", "partly", null], "description": "How Blood built its programs, read from the Linux x86-64 download. native: all compiled and linked by Blood. mixed: compiled by Blood and joined with C or Rust code. partly: some of its programs are not Blood's. null: not looked at." },
+          "blood": { "type": ["string", "null"], "enum": ["all", "partly", null], "description": "Whether Blood compiled its programs, read from the files it offers. all: every one. partly: some of its programs are not Blood's. null: not looked at." },
           "proof": { "oneOf": [{ "$ref": "#/components/schemas/Proof" }, { "type": "null" }], "description": "null: not an application." },
           "unofficial": { "type": ["string", "null"], "description": "The service this is an unofficial client for." },
           "new_project": { "type": "boolean", "description": "Under 1,000 stars, and under 100 stars or under six months old. Few people use it yet, so a bad release may go unnoticed for a while. It says nothing about whether anyone read its code." },

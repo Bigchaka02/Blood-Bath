@@ -107,7 +107,7 @@ pub(super) fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, S
             icon,
             unofficial: m.unofficial.clone(),
             keywords: m.keywords.clone(),
-            blood: None,
+            blood: Vec::new(),
             repo_id: (info.id != 0).then_some(info.id),
             owner_id: Some(info.owner.id),
             created_at: info.created_at,
@@ -351,13 +351,7 @@ pub(super) fn resolve_each(manifests: Vec<Manifest>, policy: &Policy) -> (Vec<Re
                     println!("    {line}");
                 }
                 if app.meta.platforms.is_empty() && app.manifest.kind == Kind::Application {
-                    failed.push((
-                        id,
-                        format!(
-                            "{}: no download for Linux x86-64, the only system Blood compiles for",
-                            app.manifest.id
-                        ),
-                    ));
+                    failed.push((id, format!("{}: {}", app.manifest.id, compiled::NO_DOWNLOAD)));
                     continue;
                 }
                 resolved.push(r);

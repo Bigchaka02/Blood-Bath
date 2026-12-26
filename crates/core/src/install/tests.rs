@@ -184,10 +184,6 @@ fn plans_from_index_without_network() {
     assert!(plan(&a, &host, &Config::default(), &[block(&[], &[&"c".repeat(64)])]).is_err());
     assert!(plan(&a, &host, &Config::default(), &[block(&[], &[])]).is_err());
     assert!(plan(&a, &host, &Config::default(), &[block(&["1.1.0"], &[&"d".repeat(64)])]).is_ok());
-    // Without GitHub's id, the digest is the registry's own.
-    assert_eq!(p.verification, Verification::RegistryPin);
-    a.meta.repo_id = Some(1);
-    let p = plan(&a, &host, &Config::default(), &[]).unwrap();
     assert_eq!(p.verification, Verification::GithubDigest);
     assert!(p.is_automatic());
     let mac_arm = Platform {
@@ -614,7 +610,7 @@ fn falls_back_and_says_so() {
     let note = |h: &Host, choice, offers| {
         let p = plan_with(&a, h, &with(choice), offers).unwrap();
         assert_eq!(via(&p), None);
-        assert_eq!(p.verification, Verification::RegistryPin);
+        assert_eq!(p.verification, Verification::GithubDigest);
         p.notes[0].clone()
     };
     let h = host(Os::Linux, &[Manager::Apt, Manager::Pacman]);
@@ -704,38 +700,51 @@ fn crates_are_not_offered_for_other_systems() {
 }
 
 #[test]
-fn a_blood_program_is_refused_where_it_cannot_run() {
-    use crate::blood::{Download, Kind};
+fn a_blood_program_is_refused_where_none_is_listed_and_an_old_processor_is_warned_of() {
+    use crate::blood::{Kind, example};
+    let notes = |a: &App, h: &Host| plan(a, h, &Config::default(), &[]).unwrap().notes.join(" ");
     let mut old = host(Os::Linux, &[Manager::Apt]);
     old.runs_blood = false;
     let mut a = packaged(&[]);
-    assert!(
-        plan(&a, &old, &Config::default(), &[]).is_ok(),
-        "not known to be Blood's"
-    );
-    for kind in [Kind::Native, Kind::Mixed] {
-        a.meta.blood = Some(Download::example(kind));
-        let e = plan(&a, &old, &Config::default(), &[]).unwrap_err().0;
-        assert!(
-            e.contains("AVX2") && e.contains("Haswell") && e.contains("Ryzen"),
-            "{e}"
-        );
-        assert!(plan(&a, &host(Os::Linux, &[]), &Config::default(), &[]).is_ok());
-        for (os, wsl) in [(Os::Windows, true), (Os::Macos, false)] {
-            let e = plan(&a, &host(os, &[]), &Config::default(), &[]).unwrap_err().0;
-            assert!(e.contains("Blood programs run on Linux x86-64 only."), "{e}");
-            assert_eq!(e.contains("WSL2"), wsl, "{e}");
-        }
+    assert!(!notes(&a, &old).contains("AVX2"), "not known to be Blood's");
+    a.meta.blood = example(Kind::All);
+    assert!(notes(&a, &old).contains("AVX2"));
+    assert!(!notes(&a, &host(Os::Linux, &[])).contains("AVX2"));
+    for (os, arch, wsl) in [
+        (Os::Windows, Arch::X86_64, true),
+        (Os::Windows, Arch::Aarch64, false),
+        (Os::Macos, Arch::X86_64, false),
+    ] {
+        let h = Host::with_managers(Platform { os, arch }, Vec::new());
+        let e = plan(&a, &h, &Config::default(), &[]).unwrap_err().0;
+        assert!(e.starts_with("BloodBath has no download of Tool for "), "{e}");
+        assert_eq!(e.contains("WSL2"), wsl, "{e}");
     }
+    let file = a.meta.assets[0].clone();
+    for (os, arch, name) in [
+        (Os::Linux, Arch::Aarch64, "tool-linux-arm64.tar.gz"),
+        (Os::Macos, Arch::Aarch64, "tool-macos-arm64.tar.gz"),
+    ] {
+        a.meta.assets.push(Asset {
+            name: name.into(),
+            ..file.clone()
+        });
+        let h = Host::with_managers(Platform { os, arch }, Vec::new());
+        let p = plan(&a, &h, &Config::default(), &[]).unwrap();
+        assert!(matches!(p.action, Action::Download { file_name, .. } if file_name == name));
+    }
+    let mut baseline = file;
+    baseline.name = "tool-linux-x64-baseline.tar.gz".into();
+    a.meta.assets = vec![baseline];
+    assert!(!notes(&a, &old).contains("AVX2"), "made for any processor");
 }
 
 #[test]
 fn a_plan_says_what_is_known_of_the_proofs_of_its_own_file() {
-    use crate::blood::{Download, Kind};
     use crate::features::{Claim, Source, State};
     let mut a = packaged(&[]);
-    a.meta.blood = Some(Download::example(Kind::Native));
-    a.meta.blood.as_mut().unwrap().file = "tool-x86_64-unknown-linux-musl.tar.gz".into();
+    a.meta.blood = crate::blood::example(crate::blood::Kind::All);
+    a.meta.blood[0].file = "tool-x86_64-unknown-linux-musl.tar.gz".into();
     a.meta.features = vec![Claim {
         feature: crate::proof::FEATURE.into(),
         state: State::Yes,
@@ -758,16 +767,13 @@ fn a_plan_says_what_is_known_of_the_proofs_of_its_own_file() {
         package: "tool".into(),
         installed_by: Some(InstalledBy::BloodBath),
     });
-    let mut h = host(Os::Linux, &[Manager::Apt]);
+    let h = host(Os::Linux, &[Manager::Apt]);
     let p = plan_for(&a, &h, &Config::default(), Some(&apt), &[]).unwrap();
     assert!(
         p.notes.iter().any(|n| n.contains("how the package in APT was built")),
         "{:?}",
         p.notes
     );
-    h.runs_blood = false;
-    let e = plan_for(&a, &h, &Config::default(), Some(&apt), &[]).unwrap_err();
-    assert!(e.0.contains("AVX2"), "{e}");
 }
 
 #[test]

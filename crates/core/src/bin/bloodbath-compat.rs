@@ -8,7 +8,7 @@
 //!   bloodbath-compat test <index.json> <compat.json> <out.json> [--minutes N] [--only id,id]
 //!       On this machine, install every application due a test here, most
 //!       starred first, the way `bloodbath install` would but into a folder of
-//!       its own, look at how Blood built each program it placed, and start
+//!       its own, look at whether Blood compiled each program it placed, and start
 //!       each once, unless the index is wrong about one. Write the reports to
 //!       `out.json` after each application, and before it a failed report
 //!       that the test did not finish, which stands if the machine stops. Stops starting new applications
@@ -222,6 +222,9 @@ fn unfinished(plan: &Plan, platform: Platform) -> Report {
 }
 
 fn test_one(app: &App, plan: &Plan, platform: Platform, root: &Path) -> Report {
+    let Action::Download { file_name: file, .. } = &plan.action else {
+        unreachable!("`testable_plan` gives downloads only")
+    };
     let _ = fs::remove_dir_all(root);
     let paths = Paths {
         isolated: true,
@@ -241,13 +244,10 @@ fn test_one(app: &App, plan: &Plan, platform: Platform, root: &Path) -> Report {
         Ok(installed) => installed.receipt,
         Err(e) => return report(Outcome::Fails, None, Some(format!("installing failed: {e}"))),
     };
-    // Read before any of them starts. Blood compiles for Linux x86-64 only.
-    let built = match platform.key().as_str() {
-        "linux-x86_64" => built(&receipt.executables),
-        _ => Vec::new(),
-    };
+    // Read before any of them starts.
+    let built = built(&receipt.executables);
     let programs = programs(&receipt.executables, receipt.launch.as_deref());
-    let failure = if let Some(wrong) = compat::disagreement(app, &built) {
+    let failure = if let Some(wrong) = compat::disagreement(app, file, &built) {
         Some(wrong)
     } else if programs.is_empty() {
         Some("it installed no program to start".to_string())
@@ -272,7 +272,7 @@ fn test_one(app: &App, plan: &Plan, platform: Platform, root: &Path) -> Report {
     }
 }
 
-/// How Blood built each program placed on PATH, read from the files.
+/// Whether Blood compiled each program placed on PATH, read from the files.
 fn built(executables: &[PathBuf]) -> Vec<Program> {
     executables
         .iter()

@@ -24,7 +24,7 @@ pub fn run(bloodbath: &Path) -> Result {
         "search does not find rjq",
     )?;
     if OS != "linux" {
-        println!("\nBlood programs run on Linux only, so there is nothing to install on {OS}.");
+        println!("\nThe apps installed here are for Linux, so there is nothing to install on {OS}.");
         return Ok(());
     }
 

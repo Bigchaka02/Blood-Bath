@@ -87,9 +87,14 @@ impl Arch {
 }
 
 impl Platform {
-    /// Linux x86-64, the only system Blood compiles for.
+    /// The systems whose Blood programs the registry lists: Linux on x86-64
+    /// and ARM64, and Macs with Apple silicon. Blood's Windows programs are
+    /// experimental and nothing in them shows that Blood made them.
     pub fn runs_what_blood_makes(self) -> bool {
-        self.os == Os::Linux && self.arch == Arch::X86_64
+        matches!(
+            (self.os, self.arch),
+            (Os::Linux, Arch::X86_64 | Arch::Aarch64) | (Os::Macos, Arch::Aarch64)
+        )
     }
 
     /// The platform this binary was built for. BloodBath ships native builds
@@ -158,8 +163,8 @@ impl Platform {
     }
 }
 
-/// Whether this processor can run what Blood compiles: its only target is
-/// x86-64-v3, and nothing in a program checks that before it crashes.
+/// Whether this processor can run what Blood compiles by default: x86-64-v3
+/// on x86-64, and nothing in a program checks that before it crashes.
 pub fn runs_blood() -> bool {
     #[cfg(target_arch = "x86_64")]
     {
@@ -171,7 +176,7 @@ pub fn runs_blood() -> bool {
             && has!("avx" "avx2" "bmi1" "bmi2" "f16c" "fma" "lzcnt" "movbe")
     }
     #[cfg(not(target_arch = "x86_64"))]
-    false
+    true
 }
 
 impl fmt::Display for Platform {

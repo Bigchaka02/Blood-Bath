@@ -26,7 +26,7 @@ pub fn start() {
     let system = page::system(&window.navigator().user_agent().unwrap_or_default());
     theme::start(&window, &document);
     #[cfg(feature = "search")]
-    catalog::start(&window, &document);
+    catalog::start(&window, &document, system);
     page::lift_header(&window, &document);
     page::relative_dates(&document);
     page::downloads(&window, &document, system);

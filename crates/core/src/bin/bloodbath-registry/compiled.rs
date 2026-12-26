@@ -1,24 +1,24 @@
 //! Whether Blood compiled what an app installs. The registry lists Blood
-//! programs only, and only the file itself tells (see `blood`), so the one
-//! that Linux x86-64 installs is downloaded and its programs are read. None
-//! is ever run. VirusTotal is asked about the same file, so that no release is
-//! offered before it was scanned, or when Microsoft Defender or more than two
-//! other engines flag it (`Scan::clean`, as for a new app): most Blood apps
-//! are young, and their files were often uploaded by hand. A release that was
-//! looked at before is neither downloaded nor asked about again.
+//! programs only, and only the file itself tells (see `blood`), so the file
+//! of each system is downloaded and its programs are read. None is ever run.
+//! VirusTotal is asked about the same files, so that no release is offered
+//! before it was scanned, or when Microsoft Defender or more than two other
+//! engines flag it (`Scan::clean`, as for a new app): most Blood apps are
+//! young, and their files were often uploaded by hand. A file that was looked
+//! at before is neither downloaded nor asked about again.
 
 use super::audit::{Check, Outcome, plain};
 use super::reconcile::{accept_with, release_blocked};
-use super::release_files::{LinuxDownload, linux_download};
+use super::release_files::{Download, downloads, with_checks};
 use super::resolve::Resolved;
 use super::review::Scanner;
-use super::verified::same_files;
 use bloodbath_core::api::clean;
 use bloodbath_core::archive;
 use bloodbath_core::assets::Format;
-use bloodbath_core::blood::{self, Build, Download, Program};
+use bloodbath_core::blood::{self, Program};
 use bloodbath_core::install::programs_in;
 use bloodbath_core::manifest::{Kind, is_valid_binary};
+use bloodbath_core::platform::Platform;
 use bloodbath_core::policy::Policy;
 use bloodbath_core::registry::App;
 use bloodbath_core::virustotal::Lookup;
@@ -29,6 +29,9 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 pub const COMPILED: &str = "Compiled by Blood";
+
+pub const NO_DOWNLOAD: &str = "no download for Linux x86-64, Linux ARM64 or macOS ARM64, the systems BloodBath lists Blood \
+                               programs for";
 
 /// Why an app has no answer.
 #[derive(Debug, Clone, PartialEq)]
@@ -77,9 +80,9 @@ pub struct Marked {
     pub waiting: Vec<String>,
 }
 
-/// Sets `blood` on each looked-up app whose file is good. An app whose
-/// offered files are the same as in `before` keeps the answer it had.
-/// Without `scans`, VirusTotal is not asked.
+/// Sets `blood` on each looked-up app and keeps only its good files. A file
+/// that `before` offers too keeps the answer it had. Without `scans`,
+/// VirusTotal is not asked.
 pub fn mark(
     resolved: Vec<Resolved>,
     before: &BTreeMap<String, App>,
@@ -95,24 +98,12 @@ pub fn mark(
         }
         let id = r.app.id().to_string();
         let prev = before.get(&id);
-        let known = prev
-            .filter(|prev| same_files(prev, &r.app) && same_look(prev, &r.app))
-            .and_then(|prev| prev.meta.blood.clone());
-        let found = known.map_or_else(
-            || {
-                let file = fetch(&r.app, get)?;
-                let found = read(&r.app, &file)?;
-                match &mut scans {
-                    Some(s) => scan(&r.app, &file, policy, s).map(|()| found),
-                    None => Ok(found),
+        match look(&mut r.app, prev, policy, get, scans.as_mut()) {
+            Ok(left_out) => {
+                println!("{id}: {}", said(&r.app.meta.blood));
+                for why in left_out {
+                    println!("{id}: left out: {why}");
                 }
-            },
-            Ok,
-        );
-        match found {
-            Ok(found) => {
-                println!("{id}: {}", said(&found));
-                r.app.meta.blood = Some(found);
                 out.resolved.push(r);
             }
             Err(Why::Refused(why) | Why::Unknown(why)) => out.failed.push((id.clone(), format!("{id}: {why}"))),
@@ -125,6 +116,73 @@ pub fn mark(
         }
     }
     out
+}
+
+/// Reads and scans the file `app` downloads on each system. Those in which
+/// Blood compiled nothing, or that cannot be read, are left out of the app:
+/// returns why. An error when no file is left, or when one of them cannot be
+/// offered yet, so that no system gets a release the others have to wait for.
+pub fn look(
+    app: &mut App,
+    prev: Option<&App>,
+    policy: &Policy,
+    get: Get<'_>,
+    mut scans: Option<&mut Scans<'_>>,
+) -> Result<Vec<String>, Why> {
+    let (mut good, mut left_out, mut waiting) = (Vec::new(), Vec::new(), Vec::new());
+    let files = downloads(&app.manifest, &app.meta.assets);
+    if files.is_empty() {
+        return Err(Why::Refused(NO_DOWNLOAD.into()));
+    }
+    for file in files {
+        if let Some(known) = prev.and_then(|prev| known(prev, app, &file)) {
+            good.push(known);
+            continue;
+        }
+        let looked = fetch(&file, get).and_then(|file| Ok((read(app, &file)?, file)));
+        let (found, file) = match looked {
+            Ok(looked) => looked,
+            Err(Why::Refused(why)) => {
+                left_out.push(why);
+                continue;
+            }
+            Err(why) => return Err(why),
+        };
+        good.push(found);
+        if let Some(scans) = &mut scans {
+            match scan(app, &file, policy, scans) {
+                Err(Why::Waiting(why)) => waiting.push(why),
+                scanned => scanned?,
+            }
+        }
+    }
+    if !waiting.is_empty() {
+        return Err(Why::Waiting(waiting.join("; ")));
+    }
+    if good.is_empty() {
+        return Err(Why::Refused(left_out.join("; ")));
+    }
+    let names: Vec<String> = good.iter().map(|f| f.file.clone()).collect();
+    app.meta.assets = with_checks(&app.meta.assets, &names);
+    app.meta.platforms = downloads(&app.manifest, &app.meta.assets)
+        .iter()
+        .map(|d| d.platform.os)
+        .collect();
+    app.meta.platforms.dedup();
+    app.meta.blood = good;
+    Ok(left_out)
+}
+
+/// What `prev` says of `file`, when `app` offers the very same one and puts
+/// the same programs of it on PATH.
+/// shortcut: a file left out of `prev` is downloaded again by each build that
+/// looks the app up; remember it once that takes too long.
+fn known(prev: &App, app: &App, file: &Download) -> Option<blood::Download> {
+    let same = file.sha256.is_some()
+        && prev.manifest.binaries == app.manifest.binaries
+        && downloads(&prev.manifest, &prev.meta.assets).contains(file);
+    let mut found = prev.meta.blood.iter().filter(|_| same);
+    found.find(|f| f.file == file.name).cloned()
 }
 
 /// Whether VirusTotal lets this build offer `file`. One that it has never
@@ -164,12 +222,6 @@ fn scan(app: &App, file: &Fetched, policy: &Policy, scans: &mut Scans<'_>) -> Re
     }
 }
 
-/// Whether [`look`] would read the same programs of the same file.
-fn same_look(a: &App, b: &App) -> bool {
-    let file = |a: &App| linux_download(&a.manifest, &a.meta.assets).map(|f| (f.name, f.url, f.sha256));
-    a.manifest.binaries == b.manifest.binaries && file(a).is_some_and(|(_, _, sha)| sha.is_some()) && file(a) == file(b)
-}
-
 /// The most an archive may unpack to here, and the most of one program that
 /// is read. Blood's programs are about 1 MB.
 const MAX_UNPACKED: u64 = 1024 * 1024 * 1024;
@@ -183,54 +235,43 @@ fn read_program(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|e| e.to_string())
 }
 
-/// Downloads the file `app` installs on Linux x86-64 and reads its programs.
-pub fn look(app: &App, get: Get<'_>) -> Result<Download, Why> {
-    read(app, &fetch(app, get)?)
-}
-
 /// A downloaded file, in a folder of its own that goes with it.
 struct Fetched {
     name: String,
+    platform: Platform,
     format: Format,
     sha256: String,
     path: PathBuf,
     work: Work,
 }
 
-fn fetch(app: &App, get: Get<'_>) -> Result<Fetched, Why> {
-    let file = linux_download(&app.manifest, &app.meta.assets).ok_or_else(|| {
-        Why::Refused(
-            "no download for Linux x86-64, the only system Blood compiles for, so nobody can check that it is a \
-             Blood program"
-                .into(),
-        )
-    })?;
+fn fetch(file: &Download, get: Get<'_>) -> Result<Fetched, Why> {
     if !file.format.is_archive() && file.format != Format::Binary {
         return Err(Why::Refused(format!(
-            "its Linux x86-64 download, {}, is a {}, which BloodBath cannot look into yet: publish a .tar.gz, a .zip \
-             or the program itself",
+            "its {} download, {}, is a {}, which BloodBath cannot look into yet: publish a .tar.gz, a .zip or the \
+             program itself",
+            file.platform,
             file.name,
             file.format.label()
         )));
     }
-    let LinuxDownload {
-        name,
-        url,
-        format,
-        sha256,
-    } = file;
-    let unknown = |e: String| not_looked_at(&name, e);
-    let bytes = get(&url).map_err(unknown)?;
+    let unknown = |e: String| not_looked_at(&file.name, e);
+    let bytes = get(&file.url).map_err(unknown)?;
     let actual = net::sha256(&bytes);
-    if sha256.is_some_and(|published| !published.eq_ignore_ascii_case(&actual)) {
+    if file
+        .sha256
+        .as_ref()
+        .is_some_and(|published| !published.eq_ignore_ascii_case(&actual))
+    {
         return Err(unknown("it does not match its published SHA-256".into()));
     }
     let work = Work::new().map_err(unknown)?;
     let path = work.0.join("download");
     fs::write(&path, bytes).map_err(|e| unknown(e.to_string()))?;
     Ok(Fetched {
-        name,
-        format,
+        name: file.name.clone(),
+        platform: file.platform,
+        format: file.format,
         sha256: actual,
         path,
         work,
@@ -241,12 +282,12 @@ fn not_looked_at(file: &str, why: String) -> Why {
     Why::Unknown(format!("{file} was not looked at: {why}"))
 }
 
-/// How Blood built the programs that `app` puts on PATH from `file`.
-fn read(app: &App, file: &Fetched) -> Result<Download, Why> {
+/// Which programs that `app` puts on PATH from `file` are Blood's.
+fn read(app: &App, file: &Fetched) -> Result<blood::Download, Why> {
     let unknown = |e: String| not_looked_at(&file.name, e);
     let content = file.work.0.join("content");
     // An archive that does not open now will not open for people either.
-    let opened = programs_in(app, &file.path, file.format, &content, MAX_UNPACKED).map_err(|e| {
+    let opened = programs_in(app, &file.path, file.format, file.platform.os, &content, MAX_UNPACKED).map_err(|e| {
         match e.is_too_big() {
             true => unknown(e.to_string()),
             // Its message can name a file in the archive.
@@ -271,72 +312,73 @@ fn read(app: &App, file: &Fetched) -> Result<Download, Why> {
         }
         programs.push(Program::read(name, &read_program(&path).map_err(unknown)?));
     }
-    let found = Download {
+    let found = [blood::Download {
         file: file.name.clone(),
         programs,
-    };
-    match found.kind() {
-        Some(_) => Ok(found),
-        None => Err(Why::Refused(format!(
-            "none of its Linux programs was compiled by Blood: {} in {}. A tool for Blood that is written in another \
+    }];
+    if blood::kind(&found).is_none() {
+        return Err(Why::Refused(format!(
+            "none of its {} programs was compiled by Blood: {} in {}. A tool for Blood that is written in another \
              language does not belong here",
-            found.names(|_| true),
+            file.platform,
+            blood::names(&found, false),
             file.name
-        ))),
+        )));
     }
+    let [found] = found;
+    Ok(found)
 }
 
-/// "rjq: native" for each program, for the log.
-fn said(found: &Download) -> String {
-    let programs: Vec<String> = found
-        .programs
+/// "tool-linux.tar.gz: tool (compiled by Blood)" for each file, for the log.
+fn said(files: &[blood::Download]) -> String {
+    let programs = |f: &blood::Download| -> Vec<String> {
+        let said = f.programs.iter().map(|p| format!("{} ({})", p.name, how(p.blood)));
+        said.collect()
+    };
+    let files: Vec<String> = files
         .iter()
-        .map(|p| format!("{} ({})", p.name, how(p.build)))
+        .map(|f| format!("{}: {}", f.file, programs(f).join(", ")))
         .collect();
-    programs.join(", ")
+    files.join("; ")
 }
 
-fn how(build: Option<Build>) -> &'static str {
-    match build {
-        Some(Build::Native) => "compiled and linked by Blood",
-        Some(Build::Mixed) => "compiled by Blood and joined with C or Rust code",
-        None => "not compiled by Blood",
+fn how(blood: bool) -> &'static str {
+    if blood {
+        "compiled by Blood"
+    } else {
+        "not compiled by Blood"
     }
 }
 
-/// The New app check's row for what [`look`] found.
-pub fn check(found: &Result<Download, Why>) -> Check {
+/// The New app check's row for what [`look`] made of `files`.
+pub fn check(looked: &Result<Vec<String>, Why>, files: &[blood::Download]) -> Check {
     let new = |outcome, detail: String| Check::new(COMPILED, outcome, detail);
-    let found = match found {
-        Ok(found) => found,
+    let left_out = match looked {
+        Ok(left_out) => left_out,
         Err(Why::Refused(why)) => return new(Outcome::Fail, format!("Refused: {}.", plain(why))),
         Err(Why::Unknown(why) | Why::Waiting(why)) => {
             return new(Outcome::Human, format!("Not known: {}.", plain(why)));
         }
     };
-    let names = |keep: fn(Option<Build>) -> bool| plain(&found.names(keep));
-    let file = plain(&found.file);
-    match found.kind() {
-        Some(blood::Kind::Native) => new(
-            Outcome::Pass,
-            format!("Blood compiled and linked {} in {file}.", names(|_| true)),
-        ),
-        Some(blood::Kind::Mixed) => new(
-            Outcome::Pass,
-            format!(
-                "Blood compiled {} in {file} and joined it with C or Rust code, which proofs do not cover.",
-                names(|b| b == Some(Build::Mixed))
-            ),
-        ),
+    let names: Vec<&str> = files.iter().map(|f| f.file.as_str()).collect();
+    let bloods = format!(
+        "Blood compiled {} in {}",
+        plain(&blood::names(files, true)),
+        plain(&names.join(", "))
+    );
+    let mut row = match blood::kind(files) {
+        Some(blood::Kind::All) => new(Outcome::Pass, format!("{bloods}.")),
         _ => new(
             Outcome::Human,
-            format!(
-                "Blood compiled {} in {file}, but not {}.",
-                names(|b| b.is_some()),
-                names(|b| b.is_none())
-            ),
+            format!("{bloods}, but not {}.", plain(&blood::names(files, false))),
         ),
+    };
+    if !left_out.is_empty() {
+        row.outcome = row.outcome.max(Outcome::Noted);
+        row.detail
+            .push_str(&format!(" Not offered: {}.", plain(&left_out.join("; "))));
     }
+    row
 }
 
 /// `inspect`: what a program or archive on this computer is, for someone who
@@ -345,18 +387,18 @@ pub fn inspect(file: &Path) -> Result<(), Vec<String>> {
     let at = |e: String| vec![format!("{}: {e}", file.display())];
     let programs = programs_of(file).map_err(at)?;
     if programs.is_empty() {
-        return Err(at("no Linux program in it".into()));
+        return Err(at("no Linux or Mac program in it".into()));
     }
     for p in &programs {
-        println!("{}: {}", p.name, how(p.build));
+        println!("{}: {}", p.name, how(p.blood));
     }
-    if programs.iter().all(|p| p.build.is_none()) {
-        return Err(at("none of its Linux programs was compiled by Blood".into()));
+    if !programs.iter().any(|p| p.blood) {
+        return Err(at("none of its programs was compiled by Blood".into()));
     }
     Ok(())
 }
 
-/// Every Linux program in `file`, whatever the file is called.
+/// Every program for Linux or a Mac in `file`, whatever the file is called.
 fn programs_of(file: &Path) -> Result<Vec<Program>, String> {
     let mut start = Vec::new();
     fs::File::open(file)
@@ -385,11 +427,14 @@ fn programs_of(file: &Path) -> Result<Vec<Program>, String> {
     Ok(found)
 }
 
-/// `path` when it is an ELF program. Libraries and object files are not.
+/// `path` when it is an ELF or Mach-O program. Libraries and object files are not.
 fn program(name: String, path: &Path) -> Result<Option<Program>, String> {
     let bytes = read_program(path)?;
-    let library = name.ends_with(".so") || name.contains(".so.") || name.ends_with(".o");
-    Ok((bytes.starts_with(b"\x7fELF") && !library).then(|| Program::read(name, &bytes)))
+    let library = name.contains(".so.") || [".so", ".dylib", ".o", ".class"].iter().any(|x| name.ends_with(x));
+    let program = [b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"]
+        .iter()
+        .any(|magic| bytes.starts_with(*magic));
+    Ok((program && !library).then(|| Program::read(name, &bytes)))
 }
 
 /// A folder of its own, removed when done.
@@ -424,8 +469,10 @@ mod tests {
 
     fn resolved(version: &str, bytes: &[u8]) -> Resolved {
         let digest = format!("sha256:{}", net::sha256(bytes));
+        let mut app = app(version, None, None, &[(NAME, &digest)]);
+        app.meta.assets[0].url = format!("https://example.com/{version}/{NAME}");
         Resolved {
-            app: app(version, None, None, &[(NAME, &digest)]),
+            app,
             report: Vec::new(),
             warn: Vec::new(),
             funding_unknown: false,
@@ -441,9 +488,13 @@ mod tests {
         mark(vec![r], before, &Policy::default(), get, None)
     }
 
+    fn look_once(app: &mut App, get: Get<'_>) -> Result<Vec<String>, Why> {
+        look(app, None, &Policy::default(), get, None)
+    }
+
     #[test]
     fn a_release_is_downloaded_once() {
-        let bloods = elf("rjq");
+        let bloods = elf("blood");
         let mut downloads = 0;
         let mut get = |_: &str| {
             downloads += 1;
@@ -452,7 +503,7 @@ mod tests {
         let first = mark_one(resolved("v1", &bloods), &Before::new(), &mut get);
         assert!(first.failed.is_empty(), "{:?}", first.failed);
         let first = &first.resolved[0].app;
-        assert_eq!(first.blood(), Some(blood::Kind::Native));
+        assert_eq!(first.blood(), Some(blood::Kind::All));
         let before = Before::from([("tool".to_string(), first.clone())]);
         let again = mark_one(resolved("v1", &bloods), &before, &mut get);
         assert_eq!(again.resolved[0].app.meta.blood, first.meta.blood);
@@ -472,7 +523,7 @@ mod tests {
 
     impl Scanner for FakeVt {
         fn lookup(&mut self, sha256: &str) -> Result<Lookup, String> {
-            assert_eq!(sha256, net::sha256(&elf("rjq")), "the hash of the file itself");
+            assert_eq!(sha256, net::sha256(&elf("blood")), "the hash of the file itself");
             self.lookups += 1;
             self.answer.clone()
         }
@@ -480,7 +531,7 @@ mod tests {
             panic!("{url} was downloaded already")
         }
         fn upload(&mut self, _: &str, bytes: &[u8]) -> Result<(), String> {
-            assert_eq!(bytes, elf("rjq"));
+            assert_eq!(bytes, elf("blood"));
             self.uploads += 1;
             Ok(())
         }
@@ -501,7 +552,7 @@ mod tests {
 
     /// The entry of v1, looked at before.
     fn listed() -> Before {
-        let first = mark_one(resolved("v1", &elf("rjq")), &Before::new(), &mut |_| Ok(elf("rjq")));
+        let first = mark_one(resolved("v1", &elf("blood")), &Before::new(), &mut |_| Ok(elf("blood")));
         Before::from([("tool".to_string(), first.resolved[0].app.clone())])
     }
 
@@ -523,8 +574,8 @@ mod tests {
             vt: &mut vt,
             budget: &mut budget,
         };
-        let new = vec![resolved(version, &elf("rjq"))];
-        let marked = mark(new, before, policy, &mut |_| Ok(elf("rjq")), Some(scans));
+        let new = vec![resolved(version, &elf("blood"))];
+        let marked = mark(new, before, policy, &mut |_| Ok(elf("blood")), Some(scans));
         (marked, [vt.lookups, vt.uploads])
     }
 
@@ -605,30 +656,90 @@ mod tests {
 
     #[test]
     fn what_blood_did_not_compile_is_refused() {
-        let other = elf("rust-hiss");
+        let other = elf("other");
         let Marked {
             resolved: kept, failed, ..
         } = mark_one(resolved("v1", &other), &Before::new(), &mut |_| Ok(other.clone()));
         assert!(kept.is_empty());
         assert!(
-            failed[0].1.contains("none of its Linux programs was compiled by Blood"),
+            failed[0]
+                .1
+                .contains("none of its Linux x86-64 programs was compiled by Blood"),
             "{failed:?}"
         );
 
-        let mut mac_only = resolved("v1", &other).app;
-        mac_only.meta.assets[0].name = "tool-aarch64-apple-darwin.tar.gz".into();
-        let found = look(&mac_only, &mut |_| panic!("nothing to download"));
-        assert!(matches!(&found, Err(Why::Refused(w)) if w.starts_with("no download for Linux x86-64")));
-        assert_eq!(check(&found).outcome, Outcome::Fail);
+        let mut windows_only = resolved("v1", &other).app;
+        windows_only.meta.assets[0].name = "tool-x86_64-windows.zip".into();
+        let found = look_once(&mut windows_only, &mut |_| panic!("nothing to download"));
+        assert_eq!(found, Err(Why::Refused(NO_DOWNLOAD.into())));
+        assert_eq!(check(&found, &[]).outcome, Outcome::Fail);
 
-        let changed = look(&resolved("v1", &other).app, &mut |_| Ok(elf("rjq")));
-        assert_eq!(check(&changed).outcome, Outcome::Human, "{changed:?}");
+        let changed = look_once(&mut resolved("v1", &other).app, &mut |_| Ok(elf("blood")));
+        assert_eq!(check(&changed, &[]).outcome, Outcome::Human, "{changed:?}");
+    }
+
+    /// An app with a file for each system: `blood` for Linux, and `mac`.
+    fn on_each_system(version: &str, mac: &[u8]) -> Resolved {
+        let mut r = resolved(version, &elf("blood"));
+        let linux = r.app.meta.assets[0].clone();
+        let file = |name: &str, bytes: &[u8]| bloodbath_core::assets::Asset {
+            name: name.into(),
+            url: format!("https://example.com/{version}/{name}"),
+            digest: Some(format!("sha256:{}", net::sha256(bytes))),
+            ..linux.clone()
+        };
+        r.app.meta.assets = vec![
+            file(NAME, &elf("blood")),
+            file("tool-aarch64-linux", &elf("blood")),
+            file("tool-macos-arm64", mac),
+            file("tool-macos-arm64.sha256", b""),
+        ];
+        r
+    }
+
+    #[test]
+    fn only_the_files_that_are_bloods_are_offered() {
+        let mut asked = Vec::new();
+        let mut get = |url: &str| {
+            asked.push(url.to_string());
+            Ok(elf(if url.contains("macos") { "other" } else { "blood" }))
+        };
+        let first = mark_one(on_each_system("v1", &elf("other")), &Before::new(), &mut get);
+        let app = &first.resolved[0].app;
+        let names: Vec<&str> = app.meta.assets.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [NAME, "tool-aarch64-linux"],
+            "neither the Mac file nor its checksum"
+        );
+        assert_eq!(app.meta.platforms, [bloodbath_core::platform::Os::Linux]);
+        assert_eq!(app.meta.blood.len(), 2);
+
+        // One file that cannot be read now holds the whole release back.
+        let mut broken = |url: &str| match url.contains("macos") {
+            true => Err("cut off".to_string()),
+            false => Ok(elf("blood")),
+        };
+        let next = mark_one(on_each_system("v2", &elf("blood")), &Before::new(), &mut broken);
+        assert!(next.resolved.is_empty() && next.failed[0].1.ends_with("cut off"));
+
+        let before = Before::from([("tool".to_string(), app.clone())]);
+        let count = asked.len();
+        mark_one(on_each_system("v1", &elf("other")), &before, &mut |url| {
+            asked.push(url.to_string());
+            Ok(elf("other"))
+        });
+        assert_eq!(
+            asked[count..],
+            ["https://example.com/v1/tool-macos-arm64"],
+            "the rest is known"
+        );
     }
 
     #[test]
     fn a_program_with_a_name_to_deceive_is_refused() {
         let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
-        let bytes = elf("rjq");
+        let bytes = elf("blood");
         let mut header = tar::Header::new_gnu();
         header.set_size(bytes.len() as u64);
         header.set_mode(0o755);
@@ -638,7 +749,7 @@ mod tests {
         let mut app = resolved("v1", &archive).app;
         app.meta.assets[0].name.push_str(".tar.gz");
         app.manifest.binaries.clear();
-        match look(&app, &mut |_| Ok(archive.clone())) {
+        match look_once(&mut app, &mut |_| Ok(archive.clone())) {
             Err(Why::Refused(why)) => assert!(
                 why.contains("does not accept") && !why.contains(['\n', '\u{202e}']),
                 "{why}"
@@ -648,14 +759,14 @@ mod tests {
     }
 
     #[test]
-    fn the_check_names_what_proofs_do_not_cover() {
-        let row = |kind| check(&Ok(Download::example(kind)));
-        assert_eq!(row(blood::Kind::Native).outcome, Outcome::Pass);
-        let mixed = row(blood::Kind::Mixed);
-        assert_eq!(mixed.outcome, Outcome::Pass);
-        assert!(mixed.detail.contains("C or Rust code, which proofs do not cover"));
-        let partly = row(blood::Kind::Partly);
+    fn the_check_names_what_is_not_bloods() {
+        let row = |kind, left_out: &[String]| check(&Ok(left_out.to_vec()), &blood::example(kind));
+        assert_eq!(row(blood::Kind::All, &[]).outcome, Outcome::Pass);
+        let partly = row(blood::Kind::Partly, &[]);
         assert_eq!(partly.outcome, Outcome::Human);
         assert!(partly.detail.ends_with("but not helper."), "{}", partly.detail);
+        let fewer = row(blood::Kind::All, &["a Mac file".into()]);
+        assert_eq!(fewer.outcome, Outcome::Noted);
+        assert!(fewer.detail.ends_with("Not offered: a Mac file."), "{}", fewer.detail);
     }
 }

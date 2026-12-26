@@ -101,13 +101,29 @@ pub(super) fn buttons(app: &App) -> String {
     let mut out = download_buttons(&found);
     let _ = writeln!(
         out,
-        r#"<p class="hint" id="unavailable" hidden>{} runs on Linux on x86-64. On Windows, use it inside WSL2.</p>"#,
-        esc(&m.name)
+        r#"<p class="hint" id="unavailable" hidden>{} has no download for this computer.{}</p>"#,
+        esc(&m.name),
+        on_windows(app)
     );
     if !m.gui {
         out.push_str("<p class=\"hint\">This one has no window. You use it by typing in a terminal.</p>\n");
     }
     out
+}
+
+/// The computers `app` has a download for, said the way people know them.
+pub(super) fn computers(app: &App) -> Vec<&'static str> {
+    let has = |p: &Platform| download(app, *p).is_some();
+    Platform::TARGETS.into_iter().filter(has).map(computer_name).collect()
+}
+
+/// What to do on Windows with a program for Linux.
+pub(super) fn on_windows(app: &App) -> &'static str {
+    let computers = computers(app);
+    match computers.contains(&"Linux") && !computers.contains(&"Windows") {
+        true => " On Windows, use the Linux one inside WSL2.",
+        false => "",
+    }
 }
 
 enum Route {
@@ -342,7 +358,7 @@ pub(super) fn sources(index: &Index, app: &App) -> String {
     format!(
         "<section class=\"block sources\" id=\"sources\"><h2>{px}Where the download comes from</h2>\n\
          <p class=\"lead\">What BloodBath installs{release}, and how it checks the file first. A file that fails its check \
-         is deleted and nothing is installed. Blood compiles for Linux on x86-64 only.</p>\n\
+         is deleted and nothing is installed. BloodBath lists Blood programs for Linux and for Macs with Apple silicon.</p>\n\
          <ul>\n{rows}</ul>\n<dl class=\"key\">{key}</dl>\n\
          <p class=\"more\"><a {TO_REPO} href=\"{REPO}/blob/main/docs/HOW-IT-WORKS.md#security\" rel=\"noopener\">How BloodBath checks downloads</a></p></section>\n"
     )

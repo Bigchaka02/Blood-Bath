@@ -12,8 +12,8 @@ pub struct Host {
     /// milliseconds, and most commands only need the platform. Clones share
     /// the answer.
     managers: Arc<OnceLock<Vec<Manager>>>,
-    /// The processor has what every Blood program needs
-    /// ([`crate::platform::runs_blood`]).
+    /// The processor has what a Blood program needs unless its makers chose
+    /// otherwise ([`crate::platform::runs_blood`]).
     pub runs_blood: bool,
 }
 
@@ -273,22 +273,10 @@ pub(crate) fn download_action(
 pub(super) fn finish(
     app: &App,
     version: String,
-    mut action: Action,
-    mut verification: Verification,
+    action: Action,
+    verification: Verification,
     mut notes: Vec<String>,
 ) -> Plan {
-    // Without GitHub's id, the index was made without asking GitHub, so the
-    // digest in it is the registry's own hash of the file.
-    if app.meta.repo_id.is_none()
-        && verification == Verification::GithubDigest
-        && let Action::Download { check, .. } = &mut action
-    {
-        check.pinned = check
-            .digest
-            .as_deref()
-            .and_then(|d| d.strip_prefix("sha256:").map(str::to_string));
-        verification = Verification::RegistryPin;
-    }
     let elevated = match &action {
         Action::Package { manager, .. } => manager.needs_pkexec(),
         Action::Download { format, .. } => matches!(format, Format::Pkg | Format::Deb | Format::Rpm),
@@ -407,6 +395,7 @@ pub fn plan(app: &App, host: &Host, config: &Config, blocked: &[Block]) -> Resul
         p.notes.push(test.note());
     }
     let mut p = adopt_if_present(p, &|m, pkg| m.has_installed(pkg));
+    p.notes.extend(old_processor_note(app, host, &p));
     p.notes.extend(proof_note(app, &p));
     refuse_pulled(app, p, blocked)
 }
@@ -426,6 +415,23 @@ fn proof_note(app: &App, p: &Plan) -> Option<String> {
             )
         }),
     }
+}
+
+/// Nothing in a program tells whether its makers chose an older processor
+/// than Blood's default, x86-64-v3, so this is a warning and no refusal.
+fn old_processor_note(app: &App, host: &Host, p: &Plan) -> Option<String> {
+    let Action::Download { file_name, .. } = &p.action else {
+        return None;
+    };
+    let name = file_name.to_lowercase();
+    let for_any = name.contains("baseline") || name.contains("generic");
+    (app.blood().is_some() && !host.runs_blood && !for_any).then(|| {
+        format!(
+            "{} may stop with \"Illegal instruction\" on this computer: Blood compiles for processors with AVX2 and the \
+             rest of x86-64-v3 unless a project chooses otherwise, and this one does not have them.",
+            app.manifest.name
+        )
+    })
 }
 
 /// Installing what the manager already has would fail, or upgrade something
@@ -513,9 +519,7 @@ pub fn plan_for(
     Ok(p)
 }
 
-/// Blood compiles for Linux x86-64 and nothing else. On a processor without
-/// x86-64-v3 its programs die with "Illegal instruction", at the start or in
-/// the middle of their work.
+/// The registry lists Blood programs for some systems only.
 fn refuse_where_it_cannot_run(app: &App, host: &Host) -> Result<()> {
     if app.blood().is_none() {
         return Ok(());
@@ -526,16 +530,9 @@ fn refuse_where_it_cannot_run(app: &App, host: &Host) -> Result<()> {
             _ => "",
         };
         bail!(
-            "{} does not run on {}: Blood programs run on Linux x86-64 only.{wsl}",
+            "BloodBath has no download of {} for {}: it lists Blood programs for Linux and for Macs with Apple silicon.{wsl}",
             app.manifest.name,
             host.platform
-        );
-    }
-    if !host.runs_blood {
-        bail!(
-            "{} cannot run on this computer: every Blood program needs a processor with AVX2 and the rest of x86-64-v3, \
-             which Intel has had since Haswell (2013) and AMD since Excavator (2015) and in every Ryzen.",
-            app.manifest.name
         );
     }
     Ok(())

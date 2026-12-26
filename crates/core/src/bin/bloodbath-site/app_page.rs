@@ -2,7 +2,7 @@
 
 use crate::bloodbath::{REPO, SITE, TO_REPO, has_address, own_stars};
 use crate::cards::{card, flags, proof_class, relation_badge, tile};
-use crate::downloads::{buttons, sources};
+use crate::downloads::{buttons, computers, on_windows, sources};
 use crate::get_page::get_panel;
 use crate::layout::{breadcrumbs, icon, json_ld, layout, pixel, shelf_head, star_count, trail};
 use crate::proofs::proof_link;
@@ -71,9 +71,16 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
         ));
     }
     if m.kind == Kind::Application && !systems.is_empty() {
-        let answer = format!(
-            "{name} works on Linux on x86-64, with a processor from about 2013 or later (AVX2). On Windows it runs inside WSL2. There is no version for Macs."
-        );
+        let computers = computers(app);
+        let mut answer = format!("{name} has a download for {}.{}", listed(&computers), on_windows(app));
+        if !systems.contains(&"Mac") {
+            answer.push_str(" There is no version for Macs.");
+        }
+        if app.blood().is_some() && computers.contains(&"Linux") {
+            answer.push_str(
+                " On an Intel or AMD computer, most Blood programs need a processor from about 2013 or later (AVX2).",
+            );
+        }
         qa.push((format!("Does {name} work on Windows, Mac and Linux?"), answer));
         let mut answer = format!(
             "Download it with the button on this page. Or get BloodBath, search for {name} and click Install; BloodBath then tells you when there is a new version."
@@ -569,9 +576,7 @@ mod tests {
         let app = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
         let page = |index: &Index| app_page(index, index.app("ripgrep").unwrap());
         app.meta.latest_version = Some("v1.0.0".into());
-        app.meta.blood = Some(bloodbath_core::blood::Download::example(
-            bloodbath_core::blood::Kind::Native,
-        ));
+        app.meta.blood = bloodbath_core::blood::example(bloodbath_core::blood::Kind::All);
         app.meta.features = vec![Claim {
             feature: proof::FEATURE.into(),
             state: State::Yes,
@@ -585,7 +590,7 @@ mod tests {
         }];
         let html = page(&index);
         assert!(
-            html.contains(r#"<a class="state yes" href="/proofs/" title="What this label means">Proofs checked</a><span class="built">Blood, native</span>"#),
+            html.contains(r#"<a class="state yes" href="/proofs/" title="What this label means">Proofs checked</a><span class="built">Blood only</span>"#),
             "{html}"
         );
         assert!(html.contains(&format!(

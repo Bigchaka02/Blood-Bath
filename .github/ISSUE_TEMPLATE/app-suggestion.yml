@@ -7,7 +7,7 @@ body:
     id: repository
     attributes:
       label: Repository
-      description: It needs a release with a Linux x86-64 program that Blood compiled.
+      description: It needs a release with a program that Blood compiled, for Linux or for Macs with Apple silicon.
       placeholder: https://github.com/owner/repo
     validations:
       required: true

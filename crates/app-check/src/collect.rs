@@ -14,7 +14,10 @@ const MAX_FILE: usize = 300_000;
 
 /// Text in code that touches the network, other programs, the file system
 /// outside the app's own data, or hides what it does.
-const RISKY: [&str; 39] = [
+const RISKY: [&str; 42] = [
+    "std.sys.Process",
+    "std.sys.Net",
+    "std.Unsafe",
     "Command::new",
     "process::Command",
     "std::net",
@@ -56,9 +59,9 @@ const RISKY: [&str; 39] = [
     "eval(",
 ];
 
-/// Source files: Blood in its own syntax and in its Rust dialect, the C that
-/// an app can be joined with, and the Python that its build can run.
-pub const SOURCE: [&str; 7] = ["rt", "rs", "c", "h", "cc", "cpp", "py"];
+/// Source files: Blood, the Rust and C that an app can be joined with, and the
+/// Python that its build can run.
+pub const SOURCE: [&str; 8] = ["blood", "rs", "c", "m", "h", "cc", "cpp", "py"];
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Priority {
@@ -290,7 +293,7 @@ pub fn priority(rel: &Path, macro_dirs: &[PathBuf]) -> Option<Priority> {
         .map(|e| e.to_string_lossy().to_lowercase())
         .unwrap_or_default();
     let build = (name == "build.rs" && !rel.components().any(|c| c.as_os_str() == "src"))
-        || name == "cargo.toml"
+        || matches!(name.as_str(), "cargo.toml" | "package.blood" | "workspace.blood")
         || matches!(name.as_str(), "build" | "workspace")
         || name.ends_with(".bazel")
         || name == ".bazelrc"
@@ -339,10 +342,10 @@ mod tests {
             ("build.rs", "fn main() {}"),
             ("macros/Cargo.toml", "[lib]\nproc-macro = true"),
             ("macros/src/lib.rs", "// macro"),
-            ("src/BUILD.bazel", "blood_binary(name = \"tool\")"),
+            ("src/package.blood", "Package { name: \"tool\" }"),
             ("src/main.rs", "fn main() {}"),
             (
-                "src/net.rt",
+                "src/net.blood",
                 "use std::net::TcpStream; fn f() { Command::new(\"sh\"); }",
             ),
             ("README.md", "# tool"),
@@ -358,9 +361,9 @@ mod tests {
                 "README.md",
                 "build.rs",
                 "macros/Cargo.toml",
-                "src/BUILD.bazel",
+                "src/package.blood",
                 "macros/src/lib.rs",
-                "src/net.rt",
+                "src/net.blood",
                 "src/main.rs",
                 "src/target/x.rs"
             ]

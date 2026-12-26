@@ -241,7 +241,7 @@ pub(super) fn program_stem(p: &Path) -> String {
 }
 
 fn is_platform_word(word: &str) -> bool {
-    const WORDS: [&str; 31] = [
+    const WORDS: [&str; 30] = [
         "x86",
         "x64",
         "amd64",
@@ -271,7 +271,6 @@ fn is_platform_word(word: &str) -> bool {
         "msvc",
         "gnu",
         "musl",
-        "blood",
         "static",
     ];
     WORDS.contains(&word) || word.trim_start_matches('v').bytes().all(|b| b.is_ascii_digit())
@@ -445,6 +444,19 @@ pub(super) fn find_app_bundle(dir: &Path) -> Option<PathBuf> {
         }
     }
     None
+}
+
+/// The programs a Mac app is made of, by name.
+pub(super) fn bundle_programs(bundle: &Path) -> Result<Vec<(String, PathBuf)>> {
+    let dir = bundle.join("Contents").join("MacOS");
+    let mut found: Vec<_> = fs::read_dir(&dir)
+        .map_err(io_at("read", &dir))?
+        .flatten()
+        .filter(|e| content_of(&e.path()) == Content::Native)
+        .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
+        .collect();
+    found.sort();
+    Ok(found)
 }
 
 /// The folders in `dir`, not counting links: disk images carry one to

@@ -157,9 +157,8 @@ impl Manager {
         out
     }
 
-    /// Cargo's packages are compiled by rustc. For an app written in
-    /// Blood's Rust dialect that gives another program than the one listed,
-    /// without its proofs, so manifests may not name these and none is used.
+    /// Cargo's packages are compiled by rustc, so they are never the Blood
+    /// program listed here: manifests may not name these and none is used.
     pub fn builds_with_rustc(self) -> bool {
         matches!(self, Manager::Cargo | Manager::CargoBinstall)
     }

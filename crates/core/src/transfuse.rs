@@ -211,7 +211,7 @@ pub fn scan_with(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::blood::{Download, Kind};
+    use crate::blood::{Kind, example};
     use crate::registry::sample;
 
     #[test]
@@ -248,7 +248,11 @@ mod tests {
         let mut index = Index::parse(sample().as_bytes()).unwrap();
         index.incumbents.iter_mut().find(|i| i.id == "teamviewer").unwrap().apps = vec!["TeamViewer".into()];
         for a in index.apps.iter_mut() {
-            a.meta.blood = (a.id() == "rustdesk").then(|| Download::example(Kind::Partly));
+            a.meta.blood = if a.id() == "rustdesk" {
+                example(Kind::Partly)
+            } else {
+                Vec::new()
+            };
         }
         let found = scan_with(
             &index,

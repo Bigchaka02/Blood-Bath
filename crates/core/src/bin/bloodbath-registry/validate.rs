@@ -2,7 +2,7 @@
 //! `incumbents.toml`, `security.toml`, `features.toml` and `claims/`.
 
 use bloodbath_core::features::{Claim, Feature};
-use bloodbath_core::manifest::{Kind, Manifest};
+use bloodbath_core::manifest::{InstallOverride, Kind, Manifest, Source};
 use bloodbath_core::platform::Os;
 use bloodbath_core::policy::{Policy, now_secs, rfc3339};
 use bloodbath_core::registry::{Incumbent, normalize};
@@ -17,16 +17,19 @@ struct IncumbentsFile {
     incumbent: Vec<Incumbent>,
 }
 
-const ONE_FILE: &str =
-    "BloodBath offers one file of each, its Linux x86-64 download, because that is the one it reads and has scanned";
+const ONE_FILE: &str = "BloodBath offers one file of each for Linux x86-64, Linux ARM64 and macOS ARM64, from its release, \
+                        because those are the files it reads and has scanned";
 
 /// The parts of an application's manifest that would offer a file nobody
 /// looked at.
 fn other_files(m: &Manifest) -> impl Iterator<Item = &'static str> {
-    let has = |os| m.install.contains_key(&os);
+    let from_a_manager = |o: &InstallOverride| matches!(o.source(), Ok(Source::Package(_)));
     let parts = [
-        ("[install.windows]", has(Os::Windows)),
-        ("[install.macos]", has(Os::Macos)),
+        ("[install.windows]", m.install.contains_key(&Os::Windows)),
+        (
+            "a package manager under [install]",
+            m.install.values().any(from_a_manager),
+        ),
         ("[packages]", !m.packages.is_empty()),
     ];
     let app = m.kind == Kind::Application;
@@ -371,12 +374,13 @@ mod tests {
     }
 
     #[test]
-    fn an_application_offers_one_file_and_a_library_may_offer_more() {
+    fn an_application_offers_release_files_and_a_library_may_offer_more() {
         let dir = registry("one-file", &[("one", "a/one")]);
         let file = dir.join("apps/one.toml");
         let plain = std::fs::read_to_string(&file).unwrap();
         let more = format!(
-            "{plain}{{kind}}[packages]\nhomebrew = \"one\"\n[install.windows]\ntype = \"zip\"\n[install.macos]\ntype = \"zip\"\n"
+            "{plain}{{kind}}[packages]\nhomebrew = \"one\"\n[install.windows]\ntype = \"zip\"\n[install.macos]\ntype = \"zip\"\n\
+             [install.linux]\ntype = \"apt\"\npackage = \"one\"\n"
         );
         std::fs::write(&file, more.replace("{kind}", "")).unwrap();
         let errors = validate(&dir).unwrap_err();
@@ -384,11 +388,7 @@ mod tests {
         let library = validate(&dir);
         std::fs::remove_dir_all(dir).unwrap();
         let named: Vec<&str> = errors.iter().filter_map(|e| e.split(' ').nth(1)).collect();
-        assert_eq!(
-            named,
-            ["[install.windows]", "[install.macos]", "[packages]"],
-            "{errors:?}"
-        );
+        assert_eq!(named, ["[install.windows]", "a", "[packages]"], "{errors:?}");
         assert!(library.is_ok(), "{library:?}");
     }
 

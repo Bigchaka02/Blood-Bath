@@ -35,9 +35,8 @@ pub struct AppRecord {
     /// `None`: not known.
     pub stars: Option<u64>,
     pub license: Option<String>,
-    /// How Blood built its programs, read from the Linux x86-64 download:
-    /// `native`, `mixed` (joined with C or Rust code) or `partly` (some
-    /// programs are not Blood's). Null: not looked up.
+    /// Whether Blood compiled its programs, read from the files it offers:
+    /// `all`, or `partly` (some programs are not Blood's). Null: not looked up.
     pub blood: Option<crate::blood::Kind>,
     /// Whether the offered release was built with its proofs checked, as far
     /// as the project says. BloodBath does not check proofs itself. Null for
