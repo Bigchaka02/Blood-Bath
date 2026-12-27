@@ -1,4 +1,4 @@
-//! The Yard theme of bloodbath.example: warm ivory surfaces (warm charcoal in
+//! The theme of bloodbath.example: warm ivory surfaces (warm charcoal in
 //! the dark), hairlines between things, ink for the main action, and the logo
 //! red (#EB4340) for the logo, stars and where you are.
 

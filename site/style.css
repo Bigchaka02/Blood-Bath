@@ -1,6 +1,6 @@
-/* Yard: warm ivory paper, ink buttons, hairlines, blood red for the logo
+/* Warm ivory paper, ink buttons, hairlines, blood red for the logo
    and stars, green and amber for direct and partial. Pixel art from
-   site/art draws the yard at the top of the front page and in the footer.
+   site/art draws the tubs at the top of the front page and the footer's sea.
    The site generator rewrites each font and picture address to a versioned
    one, so write them as absolute paths in double quotes. */
 
@@ -184,10 +184,10 @@ h2 { font-size: 22px; line-height: 1.2; letter-spacing: -0.02em; margin: 40px 0 
 .label { margin: 0; font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--muted); }
 
 /* Front page hero: the store's search on the left, its most starred apps
-   on the right, the yard along the bottom */
+   on the right, the tubs along the bottom */
 .hero { position: relative; padding: 56px 0 290px; background: linear-gradient(var(--hero-top), var(--hero-mid) 70%, var(--page)); }
 @media (min-width: 821px) {
-  .hero { --ground: max(35px, 2.632vw); display: flex; flex-direction: column; justify-content: center; min-height: calc(100svh - 78px + var(--ground)); padding-bottom: calc(290px + var(--ground)); }
+  .hero { --ground: max(20px, 1.504vw); display: flex; flex-direction: column; justify-content: center; min-height: calc(100svh - 78px + var(--ground)); padding-bottom: calc(290px + var(--ground)); }
   .hero-in { width: 100%; }
 }
 .hero-in { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 48px 56px; align-items: center; }
@@ -713,10 +713,10 @@ h2 > .px { width: 36px; height: 36px; margin-right: 12px; vertical-align: -9px; 
 .missing .lede { margin: 0 auto; }
 .missing .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 28px; }
 
-/* Footer: the yard at dusk with the wordmark in the sky, and the credits on
-   the yard's own ground */
-.bottom { --ground: #231615; background: var(--ground); color: #ffffff; font-size: 14.5px; }
-.yard {
+/* Footer: a tub on a red sea with the wordmark in the sky, and the credits in
+   the deep below */
+.bottom { --ground: #200d0e; background: var(--ground); color: #ffffff; font-size: 14.5px; }
+.sea {
   position: relative; height: max(520px, 35vw); overflow: hidden;
   background: url("/art/footer.svg") center bottom / cover no-repeat; image-rendering: pixelated;
 }
@@ -741,11 +741,12 @@ h2 > .px { width: 36px; height: 36px; margin-right: 12px; vertical-align: -9px; 
 .bottom :focus-visible { outline-color: #ffffff; }
 
 :root[data-theme="dark"] .band {
-  --ground: max(35px, 2.64vw);
-  -webkit-mask-image: linear-gradient(#000 calc(100% - var(--ground) - 56px), transparent calc(100% - var(--ground)));
-  mask-image: linear-gradient(#000 calc(100% - var(--ground) - 56px), transparent calc(100% - var(--ground)));
+  /* The floor in the art is light, so it ends where the floor begins. */
+  --ground: max(20px, 1.504vw);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - var(--ground)), transparent 0);
+  mask-image: linear-gradient(#000 calc(100% - var(--ground)), transparent 0);
 }
-:root[data-theme="dark"] .yard { background-image: url("/art/footer-night.svg"); }
+:root[data-theme="dark"] .sea { background-image: url("/art/footer-night.svg"); }
 :root[data-theme="dark"] .bottom { --ground: #150b0b; }
 :root[data-theme="dark"] .top nav a:hover { background: rgb(255 255 255 / 0.06); }
 :root[data-theme="dark"] { --pill-shade: rgb(0 0 0 / 0.5); --pill-edge: rgb(255 255 255 / 0.06); }
@@ -775,7 +776,7 @@ h2 > .px { width: 36px; height: 36px; margin-right: 12px; vertical-align: -9px; 
   .star-split .s { padding: 0 10px; }
   .actions .button { padding: 0 12px; }
   .hero { padding-bottom: 180px; }
-  .band { height: 150px; --ground: max(25px, 2.64vw); }
+  .band { height: 150px; --ground: max(14.3px, 1.504vw); }
   .search { height: 56px; padding-left: 16px; }
   .search kbd { display: none; }
   .stat .big { font-size: 44px; }
@@ -787,7 +788,7 @@ h2 > .px { width: 36px; height: 36px; margin-right: 12px; vertical-align: -9px; 
   .button.big { width: 100%; }
   .cta { flex-direction: column; align-items: flex-start; }
   .letter { grid-template-columns: 1fr; gap: 6px; }
-  .yard { height: 440px; }
+  .sea { height: 440px; }
   .bottom-in { padding: 0 16px 32px; }
   .bottom .row { flex-direction: column; align-items: flex-start; }
   .bottom .wordmark { bottom: 230px; }

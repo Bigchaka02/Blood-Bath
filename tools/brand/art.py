@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws BloodBath's pixel scenes: a diamondback winding through a desert yard.
+"""Draws BloodBath's pixel scenes: bathtubs filling up, tap by tap.
 
     python3 tools/brand/art.py <output dir>
 
@@ -47,87 +47,83 @@ class Grid:
                 f'shape-rendering="crispEdges">{paths}</svg>\n')
 
 
-def skin(s, v, x, y):
-    """The colour of the snake `s` cells along its body and `v` (-1 to 1) across it."""
-    period = 15
-    u = abs((s % period) / period * 2 - 1)
-    d = u + abs(v) * 0.85
-    if abs(v) > 0.86:
-        return INK
-    if d < 0.30: return PALE
-    if d < 0.58: return RED
-    if d < 0.80: return DEEP
-    if d < 0.98: return LIGHT
-    return SHADE if v > 0.35 or noise(x, y, 7) < 0.22 else BODY
+def tub(g, cx, base, w, h):
+    """A bathtub on feet, `w` cells wide at the rim, with blood running over it."""
+    left, top = cx - w // 2, base - h
+    for dx in (w // 5, w - 1 - w // 5):
+        side = -1 if dx < w // 2 else 1
+        for i in range(4):
+            for j in range(2):
+                g.put(left + dx + side * (i // 2) + j, base - 4 + i, INK if i == 3 else BODY)
+    deep = h - 6
+    for r in range(deep):
+        inset = 1 + round((1 - math.sqrt(max(0, 1 - (r / deep) ** 2.6))) * w * 0.22)
+        for c in range(inset, w - inset):
+            edge = c in (inset, w - inset - 1) or r == deep - 1
+            shade = c > w - inset - 1 - w // 8
+            g.put(left + c, top + 3 + r, INK if edge else LIGHT if shade else PALE)
+    for c in range(-1, w + 1):
+        corner = c in (-1, w)
+        g.put(left + c, top + 1, INK if corner else LIGHT)
+        g.put(left + c, top + 2, INK if corner else BODY)
+        if not corner:
+            g.put(left + c, top, INK)
+        g.put(left + c, top + 3, INK)
+    c = 3
+    while c < w - 5:
+        wide = 2 + int(noise(left + c, base, 7) * 3)
+        run = 2 + int(noise(left + c, base, 9) ** 1.6 * (deep - 4))
+        for i in range(min(wide, w - 3 - c)):
+            for r in range(run - (i in (0, wide - 1) and wide > 2)):
+                g.put(left + c + i, top + 3 + r, BODY if i == wide - 1 else RED)
+        c += wide + int(noise(left + c, base, 13) * 5)
 
 
-def coil(g, cx, width, height, base, radius, offset):
-    """One arch of the body rising out of the ground, as an ellipse."""
-    a, b = width / 2, height
-    steps = 900
-    pts, s = [], 0.0
-    for i in range(steps + 1):
-        t = math.pi * i / steps
-        p = (cx - a * math.cos(t), base - b * math.sin(t))
-        if pts:
-            s += math.dist(p, pts[-1][:2])
-        pts.append((*p, s))
-    x0, x1 = int(cx - a - radius) - 1, int(cx + a + radius) + 2
-    for y in range(max(0, int(base - b - radius) - 1), base):
-        for x in range(x0, x1):
-            px, py = x + 0.5, y + 0.5
-            best = min(pts[::4], key=lambda p: (p[0] - px) ** 2 + (p[1] - py) ** 2)
-            dist = math.hypot(best[0] - px, best[1] - py)
-            if dist <= radius:
-                outside = ((px - cx) / a) ** 2 + ((py - base) / b) ** 2 > 1
-                g.put(x, y, skin(best[2] + offset, dist / radius * (-1 if outside else 1), x, y))
-    return pts[-1][2]
+def drop(g, x, y):
+    """One drop, its top at `y`."""
+    for r, row in enumerate(("..#..", ".#o#.", ".#o#.", "#Loo#", "#Loo#", "#ooo#", ".###.")):
+        for c, ch in enumerate(row):
+            if ch != ".":
+                g.put(x - 2 + c, y + r, {"#": INK, "o": RED, "L": PALE}[ch])
 
 
-def blood(g, x, base):
-    """The tail standing up: a stack of segments, as in the logo, with the lines of its shaking."""
-    y = base
-    for width, tall, fill, rib in ((13, 5, BODY, DEEP), (11, 5, RED, SHADE), (9, 4, LIGHT, BODY), (7, 4, LIGHT, BODY), (5, 3, PALE, None)):
-        y -= tall
-        for r in range(tall):
-            for c in range(width):
-                corner = r in (0, tall - 1) and c in (0, width - 1)
-                edge = c in (0, width - 1) or r == tall - 1
-                rib_here = rib and 0 < r < tall - 1 and c % 2 == 0 and not edge
-                if not corner:
-                    g.put(x - width // 2 + c, y + r, INK if edge else rib if rib_here else fill)
-    for side in (-1, 1):
-        for i, (dx, dy) in enumerate(((7, 1), (8, 3), (8, 5), (7, 7))):
-            g.put(x + side * dx, y + dy, RED if i % 3 else LIGHT)
-            g.put(x + side * (dx + 3), y + dy, RED if i in (1, 2) else None)
+def tap(g, x, base, tall, reach, color, dark):
+    """A standing pipe with a tap that reaches `reach` cells over a tub, and what falls from it."""
+    side = 1 if reach > 0 else -1
+    top = base - tall
+    for y in range(top, base):
+        joint = (base - y) % 9 == 0
+        for dx in range(-1, 2):
+            g.put(x + dx, y, dark if joint or dx == 1 else color)
+        if joint:
+            g.put(x - 2, y, dark); g.put(x + 2, y, dark)
+    for i in range(abs(reach) + 2):
+        for dy in range(3):
+            g.put(x + side * i, top + dy, dark if dy == 2 else color)
+    end = x + side * (abs(reach) + 1)
+    for dy in range(3, 6):
+        for dx in range(-1, 2):
+            g.put(end + dx, top + dy, dark if dy == 5 or dx == 1 else color)
+    for dx in range(-3, 4):
+        g.put(x + side * 4 + dx, top - 3, RED)
+    g.put(x + side * 4, top - 2, dark); g.put(x + side * 4, top - 1, dark)
+    return end, top + 7
 
 
-def head(g, x, base):
-    """The head, looking left, resting on the ground."""
-    shape = ["......######....", "....##oooooo##..", "..##ooLLoooooo##", ".#ooooLLooDDoooo", "#oooKKooooooDDoo", "#ooooooooooooooo", ".##ssssssssssoo.", "...##########..."]
-    colors = {"#": INK, "o": RED, "L": LIGHT, "K": INK, "D": DEEP, "s": PALE}
-    top = base - len(shape)
+def puddle(g, cx, y, w):
+    for r, trim in ((0, 0), (1, 3)):
+        for c in range(trim, w - trim):
+            g.put(cx - w // 2 + c, y + r, BODY if r or c in (0, w - 1) else RED)
+
+
+def duck(g, x, base):
+    """The rubber duck, looking left."""
+    shape = ("...####.....", "..#oooo#....", "..#oKoo#...#", "bb#oooo#..#o", "..#ooooo##oo", ".#oooooooooo", ".#ooosssoooo", "..#oooooooo#", "...########.")
+    colors = {"#": INK, "o": "#f2b63c", "s": "#c98a1b", "K": INK, "b": "#e8743b"}
     for r, row in enumerate(shape):
         for c, ch in enumerate(row):
             if ch != ".":
-                g.put(x + c, top + r, colors[ch])
-    for dx, dy in ((-1, 5), (-2, 5), (-3, 5), (-4, 4), (-4, 6)):
-        g.put(x + dx, top + dy, "#c2413a")
-
-
-def cactus(g, x, base, tall, color, dark):
-    arm = max(3, tall // 3)
-    for y in range(base - tall, base):
-        for dx, c in ((-1, color), (0, color), (1, dark)):
-            if not (y == base - tall and dx):
-                g.put(x + dx, y, c)
-    for side, up in ((-1, tall * 55 // 100), (1, tall * 40 // 100)):
-        y = base - up
-        for i in range(1, 4):
-            g.put(x + side * (i + 1), y, color)
-        for j in range(arm):
-            g.put(x + side * 4, y - j, dark if side > 0 else color)
-            g.put(x + side * 5, y - j, color if side > 0 and j < arm - 1 else None if side > 0 else color if j < arm - 1 else None)
+                g.put(x + c, base - len(shape) + r, colors[ch])
 
 
 def speckle(g, base):
@@ -139,62 +135,64 @@ def speckle(g, base):
 def band():
     g = Grid(266, 42, 6)
     base = 38
-    for x, tall in ((12, 17), (58, 12), (104, 21), (171, 14), (208, 19), (258, 15)):
-        cactus(g, x, base, tall, "#5a544d", "#3b3733")
-    s = 0
-    for cx, w, h in ((46, 44, 17), (90, 36, 11), (132, 50, 21), (178, 38, 13), (216, 34, 16)):
-        s += coil(g, cx, w, h, base, 6.2, s)
-    head(g, 8, base)
-    blood(g, 246, base)
+    pipe, dark = "#5a544d", "#3b3733"
     speckle(g, base)
+    for cx, w, h, tall, reach in ((46, 46, 18, 33, 14), (96, 34, 13, 28, -9), (155, 52, 20, 34, 16), (236, 40, 16, 31, -13)):
+        side = -1 if reach > 0 else 1
+        x, y = tap(g, cx + side * (w // 2 + 4), base, tall, reach + (4 if reach > 0 else -4), pipe, dark)
+        puddle(g, cx, base, w + 10)
+        tub(g, cx, base, w, h)
+        if base - h - y >= 7:
+            drop(g, x, y)
+    duck(g, 196, base)
+    puddle(g, 202, base, 20)
+    puddle(g, 8, base + 1, 9)
     return g.svg()
 
 
 def footer(night):
+    """A tub afloat on a red sea."""
     g = Grid(200, 70, 8)
     if night:
-        page, far, near, sky, disc = "#191816", "#2f1b1a", "#261514", ["#191816", "#1e1615", "#231615", "#2c1918"], PALE
-        ground, dust, plant, plant_dark = "#150b0b", "#200d0e", "#3a2120", "#2a1716"
+        sky, disc = ["#191816", "#1e1615", "#231615", "#2c1918"], PALE
+        sea, crest, deep = "#2a0f11", "#4a171b", "#150b0b"
     else:
-        page, far, near, sky, disc = "#faf9f5", "#deb0ab", "#c58d88", ["#faf9f5", "#fbefec", "#f8e0dc", "#f3cdc8"], RED
-        ground, dust, plant, plant_dark = "#200d0e", "#362020", "#6e3a37", "#522b29"
-    horizon = 50
-    for y in range(horizon):
-        level = y / horizon * (len(sky) - 1)
+        sky, disc = ["#faf9f5", "#fbefec", "#f8e0dc", "#f3cdc8"], RED
+        sea, crest, deep = "#8a1420", "#c92a30", "#200d0e"
+    horizon = 44
+    for y in range(horizon + 4):
+        level = min(1, y / horizon) * (len(sky) - 1)
         for x in range(g.cols):
             low = int(level)
             pick = low + (noise(x, y, 11) < level - low)
             g.put(x, y, sky[min(pick, len(sky) - 1)])
-    cx, cy, r = 181, 25, 10
+    cx, cy, r = 158, 27, 13
     for y in range(cy - r, cy + r + 1):
         for x in range(cx - r, cx + r + 1):
             if (x - cx) ** 2 + (y - cy) ** 2 <= r * r + 2 and not (not night and y > cy and y % 3 == 0):
                 g.put(x, y, disc)
     if night:
-        for y in range(4, 30):
+        for y in range(4, 34):
             for x in range(g.cols):
                 if noise(x, y, 21) < 0.006 and (x - cx) ** 2 + (y - cy) ** 2 > (r + 2) ** 2:
                     g.put(x, y, "#a8a39a")
-    def mesa(left, right, top, color):
-        for y in range(top, horizon + 3):
-            slope = (y - top) * 0.55
-            for x in range(int(left - slope), int(right + slope) + 1):
-                g.put(x, y, color)
-    for m in ((8, 34, 34), (60, 74, 30), (110, 128, 36), (168, 192, 33)):
-        mesa(*m, far)
-    for m in ((-6, 14, 41), (38, 58, 42), (84, 100, 40), (140, 160, 43), (188, 206, 41)):
-        mesa(*m, near)
-    for y in range(horizon + 2, g.rows):
+
+    def water(top, seed, ahead):
         for x in range(g.cols):
-            g.put(x, y, dust if noise(x, y, 5) < 0.10 else ground)
-    base = 62
-    for x, tall in ((16, 15), (52, 10), (98, 17), (176, 13)):
-        cactus(g, x, base - 4, tall, plant, plant_dark)
-    s = 0
-    for cx2, w, h in ((52, 40, 13), (90, 32, 8), (126, 42, 15), (162, 28, 10)):
-        s += coil(g, cx2, w, h, base, 5.6, s)
-    head(g, 18, base)
-    blood(g, 186, base)
+            swell = round(1.6 * math.sin(x / 7 + seed) + 0.8 * math.sin(x / 3.1 + seed * 2))
+            for y in range(top + swell, g.rows):
+                depth = (y - top) / (g.rows - top)
+                g.put(x, y, crest if y == top + swell else deep if noise(x // 3, y, seed) < depth * 1.5 - 0.3 or ahead and depth > 0.45 else sea)
+
+    water(horizon, 1, False)
+    tub(g, 62, 60, 50, 22)
+    duck(g, 100, 55)
+    for x, y in ((50, 21), (62, 5), (28, 12)):
+        drop(g, x, y)
+    water(54, 4, True)
+    for y in range(66, g.rows):
+        for x in range(g.cols):
+            g.put(x, y, deep)
     return g.svg()
 
 

@@ -108,7 +108,7 @@ fn row_time(rows: usize) -> f32 {
     ROW_TIME.min(SCAN_TIME / rows.max(1) as f32)
 }
 const SCAN_ROWS: usize = 7;
-const BAND_HEIGHT: f32 = 93.0;
+const BAND_HEIGHT: f32 = 123.0;
 const CARD_HEIGHT: f32 = 172.0;
 
 fn ease(x: f32) -> f32 {
@@ -372,7 +372,7 @@ impl BloodBath {
             Stage::Scan => (BAND_HEIGHT - 47.0) * rise(w.t, 0.0, 0.7),
             _ => BAND_HEIGHT - 47.0,
         };
-        let band = container(pixels::yard(3.0).sunk(sunk))
+        let band = container(pixels::tubs(3.0).sunk(sunk))
             .width(FILL)
             .height(BAND_HEIGHT)
             .clip(true);

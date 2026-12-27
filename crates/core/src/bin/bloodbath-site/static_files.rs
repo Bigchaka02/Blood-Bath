@@ -220,7 +220,7 @@ mod tests {
             "each dark rule once for the device"
         );
         assert!(site.contains(&format!(
-            r#"{DEVICE_DARK} .yard {{ background-image: url("{}"); }}"#,
+            r#"{DEVICE_DARK} .sea {{ background-image: url("{}"); }}"#,
             asset("art/footer-night.svg")
         )));
     }

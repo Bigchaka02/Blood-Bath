@@ -4,7 +4,6 @@ description = "Shows your system's details next to its logo in the terminal."
 category = "terminal"
 alternatives_to = [
   { name = "neofetch", relation = "partial", notes = "Shows a fixed set of details, with nothing to configure.", checked = "2026-12-26" },
-  { name = "fastfetch", relation = "partial", notes = "Shows a fixed set of details, with nothing to configure.", checked = "2026-12-26" },
 ]
 binaries = ["bloodfetch"]
 keywords = ["system info", "fetch"]

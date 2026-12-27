@@ -1,17 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="BloodBath">
   <rect width="256" height="256" rx="58" fill="#200d0e"/>
-  <g fill="none" stroke="#f58a84" stroke-width="11" stroke-linecap="round">
-    <path d="M69 104 Q50 77 66 50"/><path d="M187 104 Q206 77 190 50"/>
-  </g>
-  <g>
-    <rect x="102" y="38" width="52" height="32" rx="12" fill="#fbcfca"/>
-    <rect x="88" y="76" width="80" height="38" rx="12" fill="#f58a84"/>
-    <rect x="72" y="120" width="112" height="44" rx="13" fill="#eb4340"/>
-    <rect x="54" y="170" width="148" height="50" rx="14" fill="#c92a30"/>
-  </g>
+  <path d="M128 26C128 26 98 66 98 87a30 30 0 0 0 60 0C158 66 128 26 128 26Z" fill="#eb4340"/>
+  <path d="M46 138H210C210 184 190 206 160 206H96C66 206 46 184 46 138Z" fill="#fbcfca"/>
+  <path d="M84 200L74 226M172 200L182 226" fill="none" stroke="#f58a84" stroke-width="14" stroke-linecap="round"/>
+  <rect x="30" y="122" width="196" height="24" rx="12" fill="#f58a84"/>
+  <path d="M60 146H196V152C196 166 182 166 182 156C182 148 170 148 170 158V172C170 184 154 184 154 172V160C154 150 140 150 140 160C140 170 126 170 126 160C126 150 112 150 112 160V186C112 198 96 198 96 186V158C96 148 84 148 84 156C84 166 60 166 60 152Z" fill="#c92a30"/>
   <g stroke-linecap="round" stroke-width="7">
-    <path d="M115 86v18M128 86v18M141 86v18" stroke="#c92a30"/>
-    <path d="M97 131v22M112.500 131v22M128 131v22M143.500 131v22M159 131v22" stroke="#8a1420"/>
-    <path d="M80 182v26M96 182v26M112 182v26M128 182v26M144 182v26M160 182v26M176 182v26" stroke="#5c0a15"/>
+    <path d="M113 84a16 16 0 0 0 10 16" fill="none" stroke="#fbcfca"/>
   </g>
 </svg>

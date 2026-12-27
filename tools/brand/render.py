@@ -2,7 +2,7 @@
 """Regenerates every picture made from the logo and the name: run it after
 changing crates/bloodbath/assets/logo.svg. Needs cairosvg, Pillow, fontTools.
 
-At 32 px and below the logo's thin ribs are left out: they only blur there.
+At 32 px and below the shine on the logo's drop is left out: it only blurs there.
 """
 
 import io
@@ -22,9 +22,9 @@ SITE = ROOT / "site"
 INK = "#200d0e"
 
 FULL = (ASSETS / "logo.svg").read_text()
-# The ribs are the last group, the only one with this stroke width.
+# The shine is the last group, the only one with this stroke width.
 SMALL = re.sub(r'\s*<g stroke-linecap="round" stroke-width="7">.*?</g>', "", FULL, flags=re.S)
-assert SMALL != FULL, "logo.svg has no ribs to leave out"
+assert SMALL != FULL, "logo.svg has no shine to leave out"
 
 
 def logo(size):

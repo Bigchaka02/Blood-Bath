@@ -112,7 +112,7 @@ fn project_links() -> String {
 }
 
 /// The page around `body`: the header, and the footer with its pixel-art
-/// yard. The front page's hero shares the header's warm ground.
+/// sea. The front page's hero shares the header's warm ground.
 pub(super) fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
     let (title, description) = (esc(title), esc(description));
     let count = own_stars().map(|n| format!(", {} stars", stars(n))).unwrap_or_default();
@@ -179,7 +179,7 @@ pub(super) fn layout(title: &str, description: &str, path: &str, body: &str) -> 
 <main id="main">
 {body}</main>
 <footer class="bottom">
-<div class="yard"><img class="wordmark" src="{wordmark}" width="629" height="94" alt=""></div>
+<div class="sea"><img class="wordmark" src="{wordmark}" width="629" height="94" alt=""></div>
 <div class="bottom-in">
 <div class="row"><p>Made by <a href="/about/">{authors}</a>, based on <a href="{based_on_url}">{based_on}</a>. {unofficial}</p><nav aria-label="Footer"><a href="/#apps">Apps</a><a href="/alternatives/">Alternatives</a>{links}</nav></div>
 <div class="row"><p class="quiet">{PRIVACY}</p><div class="repo"><a class="pill" {TO_REPO} href="{REPO}">{footer_count}MIT licensed, open source</a><a class="gh-button" {TO_REPO} href="{REPO}" aria-label="BloodBath on GitHub">{gh}</a></div></div>

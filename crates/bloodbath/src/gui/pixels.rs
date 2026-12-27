@@ -227,7 +227,7 @@ impl<M, R: iced::advanced::Renderer> Widget<M, Theme, R> for Pixels {
                     renderer::Quad {
                         bounds: Rectangle {
                             x: bounds.x + x,
-                            y: bounds.y + row as f32 * cell,
+                            y: bounds.y.round() + row as f32 * cell,
                             width,
                             height: cell,
                         },
@@ -246,7 +246,7 @@ impl<'a, M: 'a, R: iced::advanced::Renderer + 'a> From<Pixels> for Element<'a, M
     }
 }
 
-/// The row of shipping containers from the website's front page, read from
+/// The row of bathtubs from the website's front page, read from
 /// its own `site/art/band.svg`: rows of 6 px cells, one path per colour.
 const BAND: &str = include_str!("../../assets/art/band.svg");
 const BAND_CELL: u32 = 6;
@@ -307,28 +307,28 @@ fn parse(svg: &str) -> Art {
     }
 }
 
-static YARD_ART: std::sync::LazyLock<Art> = std::sync::LazyLock::new(|| parse(BAND));
+static TUBS_ART: std::sync::LazyLock<Art> = std::sync::LazyLock::new(|| parse(BAND));
 
-pub struct Yard {
+pub struct Tubs {
     cell: f32,
     sunk: f32,
     /// The radius of the bottom corners of the card the band stands in.
     corner: f32,
 }
 
-pub fn yard(cell: f32) -> Yard {
-    Yard {
+pub fn tubs(cell: f32) -> Tubs {
+    Tubs {
         cell,
         sunk: 0.0,
         corner: 0.0,
     }
 }
 
-impl Yard {
+impl Tubs {
     /// Drawn `by` pixels lower, cut off at the bottom, as the band rises
     /// into view.
     pub fn sunk(self, by: f32) -> Self {
-        Yard {
+        Tubs {
             sunk: by.max(0.0),
             ..self
         }
@@ -336,11 +336,11 @@ impl Yard {
 
     /// Follows the bottom corners, of this radius, of the card it stands in.
     pub fn corner(self, radius: f32) -> Self {
-        Yard { corner: radius, ..self }
+        Tubs { corner: radius, ..self }
     }
 
     fn height(&self) -> f32 {
-        YARD_ART.rows as f32 * self.cell
+        TUBS_ART.rows as f32 * self.cell
     }
 }
 
@@ -374,7 +374,7 @@ fn above_corners(rect: Rectangle, size: Size, corner: f32) -> Vec<Rectangle> {
     strips
 }
 
-impl<M, R: iced::advanced::Renderer> Widget<M, Theme, R> for Yard {
+impl<M, R: iced::advanced::Renderer> Widget<M, Theme, R> for Tubs {
     fn size(&self) -> Size<Length> {
         Size::new(Length::Fill, Length::Fixed(self.height()))
     }
@@ -398,7 +398,7 @@ impl<M, R: iced::advanced::Renderer> Widget<M, Theme, R> for Yard {
             return;
         }
         let f = super::style::forge(theme);
-        let art = &*YARD_ART;
+        let art = &*TUBS_ART;
         let tile = art.cols as f32 * self.cell;
         if tile <= 0.0 {
             return;
@@ -432,7 +432,8 @@ impl<M, R: iced::advanced::Renderer> Widget<M, Theme, R> for Yard {
                 for part in above_corners(cells, bounds.size(), self.corner) {
                     renderer.fill_quad(
                         renderer::Quad {
-                            bounds: part + iced::Vector::new(bounds.x, bounds.y),
+                            // On whole pixels, or the rows show seams.
+                            bounds: part + iced::Vector::new(bounds.x, bounds.y.round()),
                             ..renderer::Quad::default()
                         },
                         color,
@@ -444,8 +445,8 @@ impl<M, R: iced::advanced::Renderer> Widget<M, Theme, R> for Yard {
     }
 }
 
-impl<'a, M: 'a, R: iced::advanced::Renderer + 'a> From<Yard> for Element<'a, M, Theme, R> {
-    fn from(y: Yard) -> Self {
+impl<'a, M: 'a, R: iced::advanced::Renderer + 'a> From<Tubs> for Element<'a, M, Theme, R> {
+    fn from(y: Tubs) -> Self {
         Element::new(y)
     }
 }
@@ -518,17 +519,17 @@ pub const GRID: &[&str] = &[
     "####.####",
 ];
 
-/// A snake, for Transfuse: it sheds its skin for a new one.
-pub const SNAKE: &[&str] = &[
-    "..####...",
-    ".##.####.",
+/// A drop over a tub, for Transfuse: fresh blood for old programs.
+pub const TUB: &[&str] = &[
+    "....#....",
+    "...###...",
+    "....#....",
+    ".........",
+    "#########",
     ".#######.",
-    ".##......",
-    ".######..",
-    "..######.",
-    "......##.",
-    "#######..",
-    ".#####...",
+    ".#######.",
+    "..#####..",
+    ".#.....#.",
 ];
 
 pub const BOX: &[&str] = &[
@@ -602,8 +603,8 @@ impl<M, R: iced::advanced::Renderer> Widget<M, Theme, R> for Glyph {
                 renderer.fill_quad(
                     renderer::Quad {
                         bounds: Rectangle {
-                            x: b.x + x as f32 * self.cell,
-                            y: b.y + y as f32 * self.cell,
+                            x: b.x.round() + x as f32 * self.cell,
+                            y: b.y.round() + y as f32 * self.cell,
                             width: self.cell,
                             height: self.cell,
                         },
@@ -787,7 +788,7 @@ mod tests {
     }
 
     #[test]
-    fn the_yard_is_the_websites_own_art() {
+    fn the_band_is_the_websites_own_art() {
         let site = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/art/band.svg");
         if let Ok(svg) = std::fs::read_to_string(site) {
             assert_eq!(
@@ -798,17 +799,17 @@ mod tests {
     }
 
     #[test]
-    fn the_yard_is_read_cell_by_cell() {
+    fn the_band_is_read_cell_by_cell() {
         let art = parse(BAND);
         assert_eq!(art.cols, 266);
-        assert_eq!(art.rows, 31);
-        assert_eq!(art.runs.len(), 2149);
+        assert_eq!(art.rows, 41);
+        assert_eq!(art.runs.len(), 1081);
         assert!(art.runs.iter().any(|r| r.color == color!(0xeb4340)));
         assert!(art.runs.iter().any(|r| r.color == GROUND));
     }
 
     #[test]
-    fn the_yard_stays_inside_the_rounded_corners_of_its_card() {
+    fn the_band_stays_inside_the_rounded_corners_of_its_card() {
         let corner = 17.0;
         for width in [320.0, 641.5, 1134.0] {
             let size = Size::new(width, 117.0);
@@ -835,7 +836,7 @@ mod tests {
     }
 
     #[test]
-    fn the_yard_is_whole_away_from_the_corners() {
+    fn the_band_is_whole_away_from_the_corners() {
         let size = Size::new(600.0, 117.0);
         let at = |x, y| Rectangle {
             x,

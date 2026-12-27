@@ -842,7 +842,7 @@ impl BloodBath {
             container(column![
                 top,
                 container(dots).padding([4, 36]),
-                pixels::yard(3.0).sunk(40.0).corner(style::CARD_RADIUS - 1.0)
+                pixels::tubs(3.0).sunk(12.0).corner(style::CARD_RADIUS - 1.0)
             ])
             // Inside the edge, which the band would cover.
             .padding(1)

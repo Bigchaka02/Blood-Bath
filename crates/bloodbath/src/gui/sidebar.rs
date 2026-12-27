@@ -170,7 +170,7 @@ impl BloodBath {
         }
         pages = pages
             .push(link(
-                pixels::SNAKE,
+                pixels::TUB,
                 self.transfuse_label(),
                 on_page(Page::Transfuse),
                 Message::Nav(Page::Transfuse),

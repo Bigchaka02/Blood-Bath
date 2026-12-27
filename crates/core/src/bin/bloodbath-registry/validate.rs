@@ -8,7 +8,7 @@ use bloodbath_core::policy::{Policy, now_secs, rfc3339};
 use bloodbath_core::registry::{Incumbent, normalize};
 use bloodbath_core::self_update;
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 #[derive(Deserialize)]
@@ -124,8 +124,17 @@ pub(super) fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>, Pol
         }
     }
     for m in &manifests {
+        let mut listed = BTreeSet::new();
         for alt in &m.alternatives_to {
-            if !incumbents.iter().any(|i| i.matches(alt.name())) {
+            let known = incumbents.iter().find(|i| i.matches(alt.name()));
+            if known.is_some_and(|i| !listed.insert(&i.id)) {
+                errors.push(format!(
+                    "apps/{}.toml: `{}` is another name of a program already listed. Keep one of them.",
+                    m.id,
+                    alt.name()
+                ));
+            }
+            if known.is_none() {
                 errors.push(format!(
                     "apps/{}.toml: `{}` is not in incumbents.toml. Add it there, or use a name or alias it already has.",
                     m.id,
@@ -365,14 +374,17 @@ mod tests {
         assert!(validate(&dir).is_ok());
         std::fs::write(
             dir.join("apps").join("one.toml"),
-            "name = \"one\"\nrepository = \"https://github.com/a/one\"\nalternatives_to = [\"GREP\", \"ack\"]\ncategory = \"terminal\"\n",
+            "name = \"one\"\nrepository = \"https://github.com/a/one\"\nalternatives_to = [\"GREP\", \"ack\", \"grep\"]\ncategory = \"terminal\"\n",
         )
         .unwrap();
         let errors = validate(&dir).unwrap_err();
         std::fs::remove_dir_all(dir).unwrap();
         assert_eq!(
             errors,
-            ["apps/one.toml: `ack` is not in incumbents.toml. Add it there, or use a name or alias it already has."]
+            [
+                "apps/one.toml: `ack` is not in incumbents.toml. Add it there, or use a name or alias it already has.",
+                "apps/one.toml: `grep` is another name of a program already listed. Keep one of them.",
+            ]
         );
     }
 
