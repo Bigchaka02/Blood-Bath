@@ -4,19 +4,19 @@
 #![cfg(all(target_os = "linux", target_arch = "x86_64"))]
 
 use bloodbath_core::assets::Asset;
-use bloodbath_core::platform::{Arch, Os, Platform};
+use bloodbath_core::platform::Platform;
 use bloodbath_core::self_update;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 /// `cargo build` makes a program that says which build it is; `cargo xtask
-/// packages` a package of each kind. `sudo` does nothing.
+/// packages` a package of each kind.
 const CARGO: &str = r#"#!/usr/bin/env bash
 case "$*" in
-  *--no-default-features*) out=target/cli/x86_64-unknown-linux-musl/release edition=commands ;;
-  build*) out=target/x86_64-unknown-linux-gnu/release edition=window ;;
-  "xtask packages v1.2.3 x86_64-unknown-linux-gnu "*" dist") touch dist/bloodbath.deb dist/bloodbath.rpm; exit ;;
+  *" --no-default-features --target $COMMANDS_TARGET "*) out=target/cli/$COMMANDS_TARGET/release edition=commands ;;
+  build*" --target $TARGET") out=target/$TARGET/release edition=window ;;
+  "xtask packages v1.2.3 $TARGET "*" dist") touch dist/bloodbath.deb dist/bloodbath.rpm; exit ;;
   *) echo "unexpected: $*" >&2; exit 9 ;;
 esac
 mkdir -p "$out"
@@ -29,6 +29,16 @@ const CURL: &str = r#"#!/usr/bin/env bash
 base=https://github.com/Bigchaka02/Blood-Bath/releases/download/v1.2.3/
 for a in "$@"; do case "$a" in "$base"*) name=${a#"$base"} ;; esac; out=$a; done
 cp "$DIST/$name" "$out"
+"#;
+
+/// Answers for the computer `$TARGET` names.
+const UNAME: &str = r#"#!/bin/sh
+case "$1 $TARGET" in
+  "-s "*darwin) echo Darwin ;;
+  "-s "*) echo Linux ;;
+  "-m aarch64-apple"*) echo arm64 ;;
+  *) echo "${TARGET%%-*}" ;;
+esac
 "#;
 
 fn root() -> PathBuf {
@@ -51,7 +61,7 @@ impl Folder {
         for (name, text) in [
             ("cargo", CARGO),
             ("curl", CURL),
-            ("sudo", "#!/bin/sh\n"),
+            ("uname", UNAME),
             ("gh", "#!/bin/sh\nexit 1\n"),
         ] {
             let program = dir.join("bin").join(name);
@@ -105,41 +115,48 @@ fn said(out: &Output) -> String {
     )
 }
 
+/// The targets of each build in the matrix: of the app, and of the commands.
+fn builds() -> Vec<(String, String)> {
+    let file = std::fs::read_to_string(root().join(".github/workflows/release.yml")).unwrap();
+    let field = |line: &str, key: &str| {
+        let rest = line.split_once(key)?.1;
+        Some(rest.split([',', ' ']).next()?.to_string())
+    };
+    file.lines()
+        .filter(|l| l.trim_start().starts_with("- { os: "))
+        .map(|l| (field(l, " target: ").unwrap(), field(l, " commands: ").unwrap()))
+        .collect()
+}
+
 #[test]
 fn the_install_script_and_the_updater_find_the_files_of_a_release() {
-    let dir = Folder::new("files");
-    for name in ["README.md", "LICENSE", "NOTICE.md"] {
-        std::fs::write(dir.0.join(name), "x\n").unwrap();
-    }
-    for step in ["Build", "Package"] {
-        let out = dir.step(step, &[("TAG", "v1.2.3")]);
-        assert!(out.status.success(), "{step}: {}", said(&out));
-    }
+    let mut names: Vec<String> = Vec::new();
+    for (target, commands) in builds() {
+        let dir = Folder::new(&target);
+        for name in ["README.md", "LICENSE", "NOTICE.md"] {
+            std::fs::write(dir.0.join(name), "x\n").unwrap();
+        }
+        let machine = [("TARGET", target.as_str()), ("COMMANDS_TARGET", &commands)];
+        for step in ["Build", "Package"] {
+            let out = dir.step(step, &[&machine[..], &[("TAG", "v1.2.3")]].concat());
+            assert!(out.status.success(), "{target}, {step}: {}", said(&out));
+        }
 
-    // The static program with only the commands.
-    let home = dir.0.join("home");
-    let out = dir.run(
-        "sh",
-        &root().join("site/install.sh"),
-        &[
+        // The program with only the commands.
+        let home = dir.0.join("home");
+        let env = [
             ("HOME", home.to_str().unwrap()),
             ("BLOODBATH_VERSION", "1.2.3"),
             ("BLOODBATH_NO_MODIFY_PATH", "1"),
             ("BLOODBATH_HOME", ""),
-        ],
-    );
-    assert!(out.status.success(), "{}", said(&out));
-    let installed = std::fs::read_to_string(home.join(".local/bin/bloodbath")).unwrap();
-    assert!(installed.contains("# commands"), "{installed}");
+        ];
+        let out = dir.run("sh", &root().join("site/install.sh"), &[&machine[..], &env].concat());
+        assert!(out.status.success(), "{target}: {}", said(&out));
+        let installed = std::fs::read_to_string(home.join(".local/bin/bloodbath")).unwrap();
+        assert!(installed.contains("# commands"), "{installed}");
 
-    let mut names: Vec<String> = std::fs::read_dir(dir.0.join("dist"))
-        .unwrap()
-        .map(|e| e.unwrap().file_name().into_string().unwrap())
-        .collect();
-    names.sort();
-    let sums = std::fs::read_to_string(dir.0.join("dist/SHA256SUMS")).unwrap();
-    for name in names.iter().filter(|n| !n.ends_with(".sha256") && *n != "SHA256SUMS") {
-        assert!(sums.contains(&format!("  {name}\n")), "{name} is not in SHA256SUMS");
+        let dist = std::fs::read_dir(dir.0.join("dist")).unwrap();
+        names.extend(dist.map(|e| e.unwrap().file_name().into_string().unwrap()));
     }
 
     // The app with its window.
@@ -152,17 +169,19 @@ fn the_install_script_and_the_updater_find_the_files_of_a_release() {
             digest: None,
         })
         .collect();
-    let linux = Platform {
-        os: Os::Linux,
-        arch: Arch::X86_64,
-    };
-    let app = &self_update::own_download(&assets, linux).unwrap().name;
-    assert_eq!(app, "bloodbath-v1.2.3-x86_64-unknown-linux-gnu.tar.gz");
-    let cli: Vec<_> = assets
-        .iter()
-        .filter(|a| self_update::is_cli_download(&a.name))
-        .collect();
-    assert_eq!(cli.len(), 2, "one download and its checksum: {cli:?}");
+    for platform in Platform::TARGETS {
+        let app = self_update::own_download(&assets, platform).map(|a| a.name.as_str());
+        let expected = match platform.key().as_str() {
+            "linux-x86_64" => Some("bloodbath-v1.2.3-x86_64-unknown-linux-gnu.tar.gz"),
+            "linux-aarch64" => Some("bloodbath-v1.2.3-aarch64-unknown-linux-gnu.tar.gz"),
+            "macos-aarch64" => Some("bloodbath-v1.2.3-aarch64-apple-darwin.tar.gz"),
+            _ => None,
+        };
+        assert_eq!(app, expected, "{platform}");
+        assert_eq!(app.is_some(), platform.runs_what_blood_makes(), "{platform}");
+    }
+    let cli = assets.iter().filter(|a| self_update::is_cli_download(&a.name));
+    assert_eq!(cli.count(), 6, "a download and its checksum for each system");
 }
 
 /// Nothing in the committed index was ever scanned, so it never goes into a

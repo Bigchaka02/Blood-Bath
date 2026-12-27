@@ -1,6 +1,5 @@
 mod checksums;
 mod e2e;
-mod macos_app;
 mod packages;
 mod programs;
 mod release_thanks;
@@ -15,8 +14,6 @@ const USAGE: &str = "usage:
   cargo xtask e2e <path-to-bloodbath>  install, update and remove real applications
   cargo xtask packages <tag> <target> <bloodbath> <out-dir>
                                       build the .deb and .rpm packages with nFPM
-  cargo xtask macos-app <version> <aarch64-bloodbath> <x86_64-bloodbath> <out-dir>
-                                      build, sign and zip the universal BloodBath.app
   cargo xtask site-web                build the website's browser code (Rust, as WebAssembly)
                                       into target/site-web, for bloodbath-site
   cargo xtask release-thanks <range>  print release notes that thank the people outside the
@@ -31,13 +28,7 @@ of the version Cargo.lock holds when that one is missing.
 release-thanks asks GitHub with the gh CLI which pull request each commit came from, for
 GITHUB_REPOSITORY or else Bigchaka02/Blood-Bath.
 
-packages takes nfpm from PATH, or on Linux downloads the pinned version and checks it.
-
-macos-app signs ad hoc unless MACOS_SIGN_IDENTITY names a Developer ID Application
-identity (name or SHA-1 hash), looked up in MACOS_KEYCHAIN when that is set. With an
-identity it also notarizes, using NOTARY_PROFILE (saved with `xcrun notarytool
-store-credentials`) or an App Store Connect API key in NOTARY_KEY_PATH, NOTARY_KEY_ID
-and NOTARY_ISSUER_ID; with neither the app is signed but not notarized.";
+packages takes nfpm from PATH, or on Linux downloads the pinned version and checks it.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -47,13 +38,6 @@ fn main() -> ExitCode {
         ["packages", tag, target, bloodbath, out] => {
             packages::run(&workspace_root(), tag, target, Path::new(bloodbath), Path::new(out))
         }
-        ["macos-app", version, arm, intel, out] => macos_app::run(
-            &workspace_root(),
-            version,
-            Path::new(arm),
-            Path::new(intel),
-            Path::new(out),
-        ),
         ["site-web"] => site_web::run(&workspace_root()),
         ["release-thanks", range] => release_thanks::run(range),
         _ => Err(USAGE.to_string()),

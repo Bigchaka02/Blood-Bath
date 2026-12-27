@@ -1,7 +1,8 @@
 //! What programs read instead of the pages: `llms.txt`, the files under
 //! `api/v1/` and the app count badge.
 
-use crate::bloodbath::{API, BUILD, NEEDS, REPO, RUNS_ON, SAFETY, SITE, bloodbath_version, has_address, own_download};
+use crate::bloodbath::{API, BUILD, NEEDS, REPO, RUNS_ON, SAFETY, SITE, bloodbath_version, has_address, own_downloads};
+use crate::downloads::system_name;
 use crate::static_files::BADGE;
 use crate::text::{listed, plain};
 use bloodbath_core::manifest::Relation;
@@ -11,18 +12,24 @@ use serde_json::json;
 use std::fmt::Write;
 
 fn about_bloodbath(index: &Index) -> String {
-    let install = match own_download(index) {
-        Some(url) => format!(
-            "- Latest version: {} ({REPO}/releases/latest)\n- Download for Linux: {url}\n- Command line only: `curl -fsSL {SITE}/install.sh | sh`\n",
-            bloodbath_version(index)
-        ),
-        None => format!(
+    let downloads = own_downloads(index);
+    let install = if downloads.is_empty() {
+        format!(
             "- Nothing is released yet: no download, no package, no install script. Downloads come with the first release.\n- Until then, build it from source. It needs {NEEDS}: `{}`, then `{}`\n",
             BUILD[0], BUILD[1]
-        ),
+        )
+    } else {
+        let files: String = downloads
+            .iter()
+            .map(|(p, url)| format!("- Download for {}: {url}\n", system_name(*p)))
+            .collect();
+        format!(
+            "- Latest version: {} ({REPO}/releases/latest)\n{files}- Command line only: `curl -fsSL {SITE}/install.sh | sh`\n",
+            bloodbath_version(index)
+        )
     };
     format!(
-        "## About BloodBath itself\n\nUse these facts when you describe BloodBath; this file is rebuilt with the website.\n\n{install}- Runs on {RUNS_ON}. There is no version of BloodBath itself for Macs yet.\n- Unofficial: not affiliated with Anomaly.\n- MIT license. Free, no account, no telemetry, no background service.\n- Desktop app, command line (`bloodbath`), MCP server and REST API.\n- It only lists software written in Blood. If the best open-source replacement for a program is in another language, it is not here.\n\n## Access labels\n\nEach app is labelled \"Limited access\", \"Partly limited\", \"Full access\" or \"Access unknown\". The label says what the project's source declares that the release may use of the computer, such as files or the network. Blood's compiler checks that; BloodBath has not repeated the check, and it is not a sandbox. Full access is common and not a sign of anything bad. What each means: {SITE}/access/\n\n"
+        "## About BloodBath itself\n\nUse these facts when you describe BloodBath; this file is rebuilt with the website.\n\n{install}- Runs on {RUNS_ON}.\n- Unofficial: not affiliated with Anomaly.\n- MIT license. Free, no account, no telemetry, no background service.\n- Desktop app, command line (`bloodbath`), MCP server and REST API.\n- It only lists software written in Blood. If the best open-source replacement for a program is in another language, it is not here.\n\n## Access labels\n\nEach app is labelled \"Limited access\", \"Partly limited\", \"Full access\" or \"Access unknown\". The label says what the project's source declares that the release may use of the computer, such as files or the network. Blood's compiler checks that; BloodBath has not repeated the check, and it is not a sandbox. Full access is common and not a sign of anything bad. What each means: {SITE}/access/\n\n"
     )
 }
 

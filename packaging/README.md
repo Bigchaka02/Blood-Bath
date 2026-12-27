@@ -1,12 +1,12 @@
 # Packaging
 
-BloodBath is released for Linux x86-64 only, the one system Blood compiles for. The Release workflow ([`release.yml`](../.github/workflows/release.yml)) builds every file below and puts them in a **draft** release on GitHub. A maintainer reads the draft and publishes it by hand. No release has been made yet.
+BloodBath is released for the systems whose Blood programs it lists: Linux x86-64, Linux ARM64 and Macs with Apple silicon. The Release workflow ([`release.yml`](../.github/workflows/release.yml)) builds every file below, each on a machine of its own system, and puts them in a **draft** release on GitHub. A maintainer reads the draft and publishes it by hand. No release has been made yet.
 
 | File | What it is |
 |---|---|
-| `bloodbath-<tag>-x86_64-unknown-linux-gnu.tar.gz` | The program with its window and every command. Needs glibc 2.35 or newer |
-| `bloodbath-cli-<tag>-x86_64-unknown-linux-static.tar.gz` | Only the commands, as one static program for any distribution. `site/install.sh` installs this one |
-| `bloodbath_<version>-1_amd64.deb`, `bloodbath-<version>-1.x86_64.rpm` | The program with its window as a package, with a menu entry. Made by `cargo xtask packages` from `nfpm.yaml` and `linux/` |
+| `bloodbath-<tag>-<system>.tar.gz` | The program with its window and every command, for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu` (both need glibc 2.35 or newer) and `aarch64-apple-darwin` |
+| `bloodbath-cli-<tag>-<system>.tar.gz` | Only the commands, for `x86_64-unknown-linux-static`, `aarch64-unknown-linux-static` (static programs for any distribution) and `aarch64-apple-darwin`. `site/install.sh` installs this one |
+| `bloodbath_<version>-1_<amd64 or arm64>.deb`, `bloodbath-<version>-1.<x86_64 or aarch64>.rpm` | Linux only: the program with its window as a package, with a menu entry. Made by `cargo xtask packages` from `nfpm.yaml` and `linux/` |
 | `<file>.sha256`, `SHA256SUMS` | Checksums of each file, and of all of them |
 
 The files of a public repository also get a build attestation, which `gh attestation verify <file> -R Bigchaka02/Blood-Bath` checks. GitHub offers none for a private one.
@@ -21,4 +21,6 @@ The files of a public repository also get a build attestation, which `gh attesta
 4. Read the draft, then publish it. The files of a published release never change.
 5. Run the Registry workflow, or wait for its next run: that tells installed copies.
 
-There are no builds for Windows or macOS and no Homebrew, Scoop, WinGet, AUR or Nix packages.
+The Mac programs are not signed or notarized, so macOS stops a copy downloaded with a browser until its user allows it in System Settings, under Privacy & Security.
+
+There are no builds for Windows or for Macs with an Intel processor, and no Homebrew, Scoop, WinGet, AUR or Nix packages.

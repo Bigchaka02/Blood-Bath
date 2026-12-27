@@ -74,8 +74,7 @@ target() {
 		fi
 		case $arch in
 		arm64 | aarch64) say aarch64-apple-darwin ;;
-		x86_64) say x86_64-apple-darwin ;;
-		*) fail "no download for $arch Macs" ;;
+		*) fail "no download for Macs with an Intel processor" ;;
 		esac
 		;;
 	Linux)

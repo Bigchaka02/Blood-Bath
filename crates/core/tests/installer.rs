@@ -52,8 +52,8 @@ fn full_release() -> Vec<Asset> {
         v.push(asset(&format!("bloodbath-{TAG}-{t}.tar.gz.sha256")));
         v.push(asset(&format!("bloodbath-{TAG}-{t}.tar.gz")));
     }
-    v.push(asset(&format!("bloodbath-{TAG}-macos-universal.tar.gz.sha256")));
-    v.push(asset(&format!("bloodbath-{TAG}-macos-universal.tar.gz")));
+    v.push(asset(&format!("bloodbath-{TAG}-aarch64-apple-darwin.tar.gz.sha256")));
+    v.push(asset(&format!("bloodbath-{TAG}-aarch64-apple-darwin.tar.gz")));
     v
 }
 
@@ -167,13 +167,14 @@ fn windows_download_never_takes_a_checksum() {
 }
 
 #[test]
-fn macos_download_is_the_universal_asset() {
+fn macos_download_is_for_apple_silicon_only() {
     let assets = full_release();
-    for arch in [Arch::X86_64, Arch::Aarch64] {
-        let got = own_download(&assets, Platform { os: Os::Macos, arch }).map(|a| a.name.as_str());
-        let got = got.expect("a macOS download");
-        assert!(got.contains("macos-universal"), "{got}");
-    }
+    let mac = |arch| own_download(&assets, Platform { os: Os::Macos, arch }).map(|a| a.name.as_str());
+    assert_eq!(
+        mac(Arch::Aarch64),
+        Some("bloodbath-v0.21.0-aarch64-apple-darwin.tar.gz")
+    );
+    assert_eq!(mac(Arch::X86_64), None);
 }
 
 #[test]

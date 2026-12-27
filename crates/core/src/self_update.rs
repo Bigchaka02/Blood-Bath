@@ -98,7 +98,6 @@ fn homebrew_version(text: &str) -> Option<String> {
         .or_else(|| text.lines().find_map(|l| quoted(l, "/releases/download/v", '/')))
 }
 
-/// The part of an asset name that marks the platform.
 /// The newest BloodBath to update to. The registry is fetched again first, so
 /// an update started from an index read hours ago goes to the latest
 /// release, not to one in between. If the fetch fails, `known` stands.
@@ -117,9 +116,11 @@ fn later(fresh: Option<Release>, known: &Release) -> Release {
         .unwrap_or_else(|| known.clone())
 }
 
+/// The part of an asset name that marks the platform.
 fn target_part(platform: Platform) -> &'static str {
     match (platform.os, platform.arch) {
-        (Os::Macos, _) => "macos-universal",
+        (Os::Macos, Arch::Aarch64) => "aarch64-apple-darwin",
+        (Os::Macos, _) => "x86_64-apple-darwin",
         (Os::Windows, Arch::Aarch64) => "aarch64-pc-windows",
         (Os::Windows, _) => "x86_64-pc-windows",
         (Os::Linux, Arch::Aarch64) => "aarch64-unknown-linux",
@@ -544,15 +545,11 @@ fn programs(release: &Release, edition: Edition) -> Vec<Asset> {
         .iter()
         .filter(|a| is_own(a))
         .filter(|a| match edition {
-            Edition::App => a.name.starts_with("bloodbath-") && !is_cli_download(&a.name) && !is_app_bundle(a),
+            Edition::App => a.name.starts_with("bloodbath-") && !is_cli_download(&a.name),
             Edition::Cli => is_cli_download(&a.name),
         })
         .cloned()
         .collect()
-}
-
-fn is_app_bundle(asset: &Asset) -> bool {
-    asset.name.contains("-macos-universal")
 }
 
 /// The running program carries on as the old version until it is started
@@ -768,7 +765,6 @@ mod tests {
                 let cli = t.replace("-linux-gnu", "-linux-static");
                 [format!("bloodbath-v1.0.0-{t}"), format!("bloodbath-cli-v1.0.0-{cli}")]
             })
-            .chain(["BloodBath-v1.0.0-macos-universal.zip".to_string()])
             .chain(packages.iter().map(|p| p.to_string()))
             .flat_map(|n| [n.clone(), format!("{n}.sha256")])
             .map(|name| Asset {
@@ -794,31 +790,12 @@ mod tests {
         }
         // Copies from before the command-line edition existed filter nothing
         // out, and still pick the app: its name is the shorter one.
-        let unfiltered: Vec<Asset> = r.assets.iter().filter(|a| !is_app_bundle(a)).cloned().collect();
         for p in Platform::TARGETS {
-            match assets::resolve(&unfiltered, p, Filter::default()) {
+            match assets::resolve(&r.assets, p, Filter::default()) {
                 Resolution::Selected { asset, .. } => assert!(!is_cli_download(&asset.name), "{p}: {}", asset.name),
                 other => panic!("{p}: {other:?}"),
             }
         }
-    }
-
-    #[test]
-    fn never_takes_the_mac_app_bundle() {
-        let mut r = release("v1.0.0", "");
-        r.assets = [
-            "BloodBath-v1.0.0-macos-universal.zip",
-            "bloodbath-v1.0.0-macos-universal.zip",
-        ]
-        .map(|name| Asset {
-            url: format!("{DOWNLOADS}v1.0.0/{name}"),
-            name: name.into(),
-            size: 1,
-            digest: None,
-        })
-        .into();
-        assert!(programs(&r, Edition::App).is_empty());
-        assert!(programs(&r, Edition::Cli).is_empty());
     }
 
     #[test]

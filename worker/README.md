@@ -20,10 +20,13 @@ The release build is optimized for size, except `serde_json` and `bloodbath-core
 
 | Request | Answer |
 |---|---|
-| `GET /v1/search?q=&os=&category=&limit=` | Apps ranked the way `bloodbath search` ranks them. Searching for a program you use (`vscode`, `grep`) finds what replaces it. |
+| `GET /v1/search?q=` | Apps ranked the way `bloodbath search` ranks them. Searching for a program you use (`jq`, `grep`) finds what replaces it. `os`, `os_only`, `category`, `gui`, `kind`, `license`, `need`, `without`, `include_unknown` and `limit` narrow the results. |
 | `GET /v1/apps/<id>` | One app with its release files, as in `bloodbath.example/api/v1/apps/<id>.json`. |
 | `GET /v1/alternatives/<program>` | A program, by id, name or alias, with its Blood alternatives. |
-| `POST /mcp` | MCP over streamable HTTP, stateless, JSON responses. Tools: `search_apps`, `get_app`, `find_alternatives`, `list_categories`. |
+| `GET /v1/features?category=` | The features apps can be searched and compared by. |
+| `GET /v1/resolve?q=` | Which features the words name, as search reads them. |
+| `GET /v1/compare?apps=&features=` | Some apps side by side, feature by feature. |
+| `POST /mcp` | MCP over streamable HTTP, stateless, JSON responses. Tools: `search_apps`, `get_app`, `find_alternatives`, `list_categories`, `list_features`, `resolve_features`, `compare_apps`. |
 | `GET /` | Links to the docs and the OpenAPI file. `GET /openapi.json` redirects to it. |
 
 The contract is `site/openapi.json`, published as `https://bloodbath.example/api/v1/openapi.json`. Errors are JSON: `{"error": "..."}`. Every response allows any origin.
@@ -54,7 +57,7 @@ cd worker
 rustup target add wasm32-unknown-unknown
 cargo install worker-build@0.9.0
 npx wrangler dev                              # builds, then serves on localhost:8787
-curl 'http://localhost:8787/v1/search?q=vscode'
+curl 'http://localhost:8787/v1/search?q=jq'
 ```
 
 `wrangler dev` reads the live registry data from bloodbath.example. `--var DATA_URL:http://127.0.0.1:8788` points it at a local folder with an `index.json` instead.

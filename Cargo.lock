@@ -512,7 +512,6 @@ dependencies = [
  "lzma-rust2",
  "percent-encoding",
  "reqwest",
- "semver",
  "serde",
  "serde_json",
  "sha2",

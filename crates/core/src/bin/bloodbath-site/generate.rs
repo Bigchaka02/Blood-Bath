@@ -5,7 +5,7 @@ use crate::about::{about_page, agents_page};
 use crate::access_page::{self, access_page};
 use crate::alternatives::{alternatives_index, alternatives_page};
 use crate::app_page::app_page;
-use crate::bloodbath::{SITE, own_download};
+use crate::bloodbath::{SITE, own_downloads};
 use crate::data_files::{APPS_BADGE, api_files, apps_badge, llms};
 use crate::get_page::get_page;
 use crate::home::home;
@@ -77,7 +77,7 @@ pub(super) fn build(index: &Path, out: &Path, web: Option<&Path>) -> bloodbath_c
         (LOGO_NOTICES.0, LOGO_NOTICES.1.as_bytes()),
     ];
     let logos = logos.values().map(|l| (l.file.as_str(), l.png.as_slice()));
-    let script = own_download(&index).map(|_| INSTALL_SH);
+    let script = (!own_downloads(&index).is_empty()).then_some(INSTALL_SH);
     for (name, bytes) in files.into_iter().chain(FILES).chain(logos).chain(script) {
         let file = out.join(name);
         std::fs::create_dir_all(file.parent().expect("site files are in a folder"))?;

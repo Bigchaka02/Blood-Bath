@@ -39,7 +39,6 @@ site = ["dep:image", "dep:base64"]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "1"
-semver = "1"
 percent-encoding = "2"
 # Typo-tolerant fallback when search finds nothing; builds for WebAssembly too.
 frizbee = "0.13"

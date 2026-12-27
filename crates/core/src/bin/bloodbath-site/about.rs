@@ -1,6 +1,6 @@
 //! The pages about BloodBath: about and agents.
 
-use crate::bloodbath::{API, REPO, SITE, TO_REPO, bloodbath_version, has_address, own_download};
+use crate::bloodbath::{API, REPO, SITE, TO_REPO, bloodbath_version, has_address, own_downloads};
 use crate::layout::{breadcrumbs, command, features, json_ld, layout, pixel};
 use crate::people::{Contributor, Faces, avatar};
 use crate::static_files::{BADGE, asset};
@@ -44,7 +44,7 @@ args = ["mcp"]</code></pre>
 {add_web}
 <h2 id="api">{px_search}Search API</h2>
 <pre><code>GET {api}/v1/search?q=json
-GET {api}/v1/search?q=json&amp;need=limited-access
+GET {api}/v1/search?q=json&amp;category=terminal
 GET {api}/v1/alternatives/jq
 GET {api}/v1/apps/bjq</code></pre>
 <p>Search ranks results the way BloodBath does: searching for a program you use finds what replaces it, and with several words, apps that match more of them come first. <code>need</code> takes feature ids, such as <code>limited-access</code>. <code>category</code>, <code>gui</code> (<code>true</code> or <code>false</code>) and <code>license</code> (<code>permissive</code>, <code>copyleft</code>) narrow the results; <code>limit</code> caps them. Queries are not logged.</p>
@@ -133,14 +133,14 @@ pub(super) fn bloodbath_ld(index: &Index) -> Vec<Value> {
         "description": "A free, open-source app store and package manager for programs written in Blood. It finds Blood alternatives to programs you use, says what each may use of your computer, and installs them, with an MCP server and a public API for AI agents.",
         "url": format!("{SITE}/"),
         "applicationCategory": "UtilitiesApplication",
-        "operatingSystem": "Linux",
+        "operatingSystem": "Linux, macOS",
         "license": "https://opensource.org/licenses/MIT",
         "codeRepository": REPO,
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
         "author": people,
         "publisher": { "@id": format!("{SITE}/#organization") },
     });
-    if let Some(url) = own_download(index) {
+    if let Some((_, url)) = own_downloads(index).first() {
         app["softwareVersion"] = json!(bloodbath_version(index));
         app["downloadUrl"] = json!(url);
         app["releaseNotes"] = json!(format!("{REPO}/releases/latest"));
@@ -323,6 +323,6 @@ mod tests {
         assert_eq!(released["softwareVersion"], "9.0.0");
         assert_eq!(released["downloadUrl"], format!("{RELEASE}{LINUX}"));
         assert_eq!(app(&[])["downloadUrl"], Value::Null);
-        assert_eq!(app(&[])["operatingSystem"], "Linux");
+        assert_eq!(app(&[])["operatingSystem"], "Linux, macOS");
     }
 }
