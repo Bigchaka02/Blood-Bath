@@ -735,8 +735,8 @@ fn uninstalling_bloodbath_with_its_apps_clears_the_names_last() {
         "if \"%~2\"==\"ripgrep\" rmdir /s /q \"%~dp0..\\replace.ps1\"\r\n".to_string()
     } else {
         format!(
-            "if [ \"$2\" = ripgrep ]; then {} -r \"${{0%/*}}/../replace.sh\"; fi\n",
-            tool("rm")
+            "if [ \"$2\" = ripgrep ]; then {} \"${{0%/*}}/../replace.sh\" \"${{0%/*}}/../moved\"; fi\n",
+            tool("mv")
         )
     });
 
