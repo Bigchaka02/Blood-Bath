@@ -230,8 +230,6 @@ enum Message {
     /// Require this feature, by id, in the list shown, or stop requiring it.
     Need(String),
     ClearNeeds,
-    /// All apps with limited access, as a list.
-    LimitedAccess,
     /// Also list apps no claim speaks of for a feature required.
     IncludeUnknown(bool),
     /// Open the Features menu, or close it.

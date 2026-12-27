@@ -140,6 +140,11 @@ pub fn look(
             good.push(known);
             continue;
         }
+        // Not worth a download that this build cannot have scanned.
+        if scans.as_ref().is_some_and(|s| *s.budget == 0) {
+            waiting.push(waits(app, &file.name));
+            continue;
+        }
         let looked = fetch(&file, get).and_then(|file| Ok((read(app, &file)?, file)));
         let (found, file) = match looked {
             Ok(looked) => looked,
@@ -194,14 +199,17 @@ fn known(prev: &App, app: &App, file: &Download) -> Option<blood::Download> {
     found.find(|f| f.file == file.name).cloned()
 }
 
+fn waits(app: &App, file: &str) -> String {
+    let version = app.meta.latest_version.as_deref().unwrap_or_default();
+    format!("{version} waits until VirusTotal has scanned {file}")
+}
+
 /// Whether VirusTotal lets this build offer `file`. One that it has never
 /// seen is uploaded, for a later build to ask about.
 fn scan(app: &App, file: &Fetched, policy: &Policy, scans: &mut Scans<'_>) -> Result<(), Why> {
     let (id, name) = (app.id(), &file.name);
     let version = app.meta.latest_version.as_deref().unwrap_or_default();
-    let waiting = Err(Why::Waiting(format!(
-        "{version} waits until VirusTotal has scanned {name}"
-    )));
+    let waiting = Err(Why::Waiting(waits(app, name)));
     let failed = |e: String| Why::Unknown(format!("VirusTotal did not answer about {version}'s {name}: {e}"));
     if !scans.may_ask() {
         return waiting;
@@ -588,6 +596,7 @@ mod tests {
         answer: Result<Lookup, String>,
         mut budget: u32,
     ) -> (Marked, [u32; 2]) {
+        let may_ask = budget > 0;
         let mut vt = FakeVt {
             answer,
             lookups: 0,
@@ -598,7 +607,11 @@ mod tests {
             budget: &mut budget,
         };
         let new = vec![resolved(version, &elf("blood"))];
-        let marked = mark(new, before, policy, &mut |_| Ok(elf("blood")), Some(scans));
+        let mut get = |_: &str| {
+            assert!(may_ask, "downloaded for no scan");
+            Ok(elf("blood"))
+        };
+        let marked = mark(new, before, policy, &mut get, Some(scans));
         (marked, [vt.lookups, vt.uploads])
     }
 

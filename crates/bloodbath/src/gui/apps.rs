@@ -407,17 +407,13 @@ fn empty_search<'a>(query: &str) -> Element<'a, Message> {
     muted(nothing_found(query)).size(14).into()
 }
 
-/// The order to show apps in: the most starred first. Where nobody knows the
-/// stars, those with limited access, then the newest releases.
+/// The order to show apps in: the most starred first, then those with limited
+/// access, then the newest releases.
 fn by_standing(a: &App, b: &App) -> std::cmp::Ordering {
     let stars = b.meta.stars.cmp(&a.meta.stars);
     stars
-        .then_with(|| is_limited(b).cmp(&is_limited(a)))
+        .then_with(|| access::is_limited(b).cmp(&access::is_limited(a)))
         .then_with(|| b.meta.released_at.cmp(&a.meta.released_at))
-}
-
-fn is_limited(app: &App) -> bool {
-    access::of(app).is_some_and(|p| p.status == access::Status::Limited)
 }
 
 impl BloodBath {
@@ -997,12 +993,6 @@ impl BloodBath {
         apps
     }
 
-    /// Whether the registry knows how many stars its apps have. Without them
-    /// nothing here is called popular.
-    fn knows_stars(&self) -> bool {
-        self.index.apps.iter().any(|a| a.star_count().is_some())
-    }
-
     fn category_tiles(&self) -> Element<'_, Message> {
         let cols = if self.page_width() > 760.0 { 4 } else { 2 };
         let tiles: Vec<Element<'_, Message>> = self
@@ -1097,28 +1087,19 @@ impl BloodBath {
                 .spacing(14)
                 .into(),
         });
-        // Without stars nobody knows what is popular, so limited access
-        // goes first instead.
-        let (title, mut apps, all) = if self.knows_stars() {
-            ("Most popular", self.popular(), Message::Nav(Page::Browse))
-        } else {
-            ("Limited access", self.popular(), Message::LimitedAccess)
-        };
-        if !self.knows_stars() {
-            apps.retain(|a| is_limited(a));
-        }
+        let apps = self.popular();
         let (cols, _) = self.columns();
         let more = apps.len() > cols * 2;
         let cards: Vec<Element<'_, Message>> = apps.into_iter().take(cols * 2).map(|a| self.shop_card(a)).collect();
         col = col.push((!cards.is_empty()).then(|| {
             column![
                 row![
-                    group_title(title).width(FILL),
+                    group_title("Most popular").width(FILL),
                     more.then(|| {
                         button(text("See all \u{2192}").size(14).font(style::SEMIBOLD))
                             .padding([0, 4])
                             .style(style::link)
-                            .on_press(all)
+                            .on_press(Message::Nav(Page::Browse))
                     }),
                 ]
                 .align_y(Alignment::End),
@@ -1131,7 +1112,7 @@ impl BloodBath {
         let shown = self.popular();
         let mut recent: Vec<&App> = shown.iter().copied().filter(|a| a.meta.released_at.is_some()).collect();
         recent.sort_by(|a, b| b.meta.released_at.cmp(&a.meta.released_at));
-        let checked = recent.iter().copied().filter(|a| is_limited(a)).collect();
+        let checked = recent.iter().copied().filter(|a| access::is_limited(a)).collect();
         let desktop = shown.into_iter().filter(|a| a.manifest.gui).collect();
         let released = |a: &App| {
             let version = a.meta.latest_version.as_deref().map(version::display).unwrap_or("");
@@ -1143,9 +1124,7 @@ impl BloodBath {
                 .join("  ·  ")
         };
         let lists = [
-            self.knows_stars()
-                .then(|| self.short_list(access::Status::Limited.label(), checked, category))
-                .flatten(),
+            self.short_list(access::Status::Limited.label(), checked, category),
             self.short_list("New releases", recent, released),
             self.short_list("Desktop apps", desktop, category),
         ];
@@ -1416,7 +1395,7 @@ impl BloodBath {
         };
         let sorts = container(
             row![
-                segment(if self.knows_stars() { "Popular" } else { "Suggested" }, Sort::Popular),
+                segment("Popular", Sort::Popular),
                 segment("Recently updated", Sort::Recent),
                 segment("A–Z", Sort::Name)
             ]
@@ -3104,42 +3083,6 @@ mod tests {
                 assert!(!shell.is_layout_invalid(), "{tag} with the mouse {cursor:?}");
             }
         }
-    }
-
-    #[test]
-    fn without_stars_discover_calls_nothing_popular_and_shows_limited_access_only_if_an_app_has_it() {
-        let renderer = software_renderer();
-        let mut app = opened("no-stars");
-        let ours = concat!(env!("CARGO_MANIFEST_DIR"), "/../../registry/index.json");
-        let mut index = Index::parse(&std::fs::read(ours).unwrap()).unwrap();
-        for app in &mut index.apps {
-            app.meta.stars = 0;
-        }
-        app.index = Arc::new(index);
-        app.host.platform = bloodbath_core::platform::Platform {
-            os: Os::Linux,
-            arch: bloodbath_core::platform::Arch::X86_64,
-        };
-        let texts = |view: Element<'_, Message>| -> Vec<String> {
-            let room = Size::new(900.0, 10_000.0);
-            lay_out(view, room, &renderer).1.into_iter().map(|(t, _)| t).collect()
-        };
-        let discover = texts(app.discover());
-        let checked = app.index.apps.iter().filter(|a| is_limited(a)).count();
-        assert_eq!(
-            discover.iter().any(|t| t == "Limited access"),
-            checked > 0,
-            "{discover:?}"
-        );
-        assert!(
-            !discover.iter().any(|t| t.to_lowercase().contains("popular")),
-            "{discover:?}"
-        );
-
-        let _ = app.update(Message::LimitedAccess);
-        assert!(app.page == Page::Browse && app.feature_filters().is_none());
-        assert_eq!(app.browsed().0.len(), checked);
-        assert!(app.browsed().0.into_iter().all(is_limited));
     }
 
     #[test]

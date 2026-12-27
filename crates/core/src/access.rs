@@ -91,11 +91,11 @@ impl Declared {
     }
 }
 
-/// Whether the `workspace.blood` in `text` lets a dependency of its packages
-/// link native code. `None` when it is not understood.
-pub fn workspace_allows_native(text: &str) -> Option<bool> {
+/// Whether the one `block { … }` in `text`, a `Workspace` or a `Package`, lets
+/// a dependency link native code. `None` when it is not understood.
+pub fn allows_native(text: &str, block: &str) -> Option<bool> {
     let tokens = tokens(text)?;
-    Some(Block::only(&tokens, "Workspace")?.allows_native())
+    Some(Block::only(&tokens, block)?.allows_native())
 }
 
 /// What is between the braces of `Name { … }`.
@@ -280,6 +280,11 @@ pub fn of(app: &App) -> Option<Access> {
         note: note(status, declared, app.blood()),
         evidence: declared.map(|d| d.link.clone()),
     })
+}
+
+/// Whether the app has the label "Limited access".
+pub fn is_limited(app: &App) -> bool {
+    status(app) == Some(Status::Limited)
 }
 
 fn status(app: &App) -> Option<Status> {
@@ -488,7 +493,7 @@ mod tests {
             ("Workspace { grants: [Grant { allow_ffi: false }] }", Some(false)),
             ("<html>", None),
         ] {
-            assert_eq!(workspace_allows_native(text), says, "{text}");
+            assert_eq!(allows_native(text, "Workspace"), says, "{text}");
         }
     }
 

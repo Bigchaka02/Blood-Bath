@@ -534,7 +534,7 @@ pub fn prune(manifest: &Manifest, assets: &mut Vec<Asset>) {
                 format,
                 ..Filter::default()
             }),
-            // A fixed URL, a package manager or an invalid override: no asset.
+            // A package manager or an invalid override: no asset.
             Some(_) => {}
             None => {
                 filters.push(Filter::default());

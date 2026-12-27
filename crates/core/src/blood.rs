@@ -195,10 +195,7 @@ pub fn names(files: &[Download], blood: bool) -> String {
             names.push(name);
         }
     }
-    match names.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
-        _ => names.concat(),
-    }
+    crate::wording::and_list(names.iter().map(String::as_str))
 }
 
 /// The files of an app of this kind, for tests.

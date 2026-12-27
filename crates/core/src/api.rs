@@ -422,7 +422,7 @@ pub fn features_for(index: &Index, category: Option<&str>) -> Vec<FeatureRecord>
             apps: index
                 .apps
                 .iter()
-                .filter(|a| claims(a).any(|c| c.feature == f.id && features::meets(&f.id, c.state)))
+                .filter(|a| state_of(a, &f.id, None).is_some_and(|state| features::meets(&f.id, state)))
                 .count(),
         })
         .collect()
@@ -616,7 +616,7 @@ pub fn compare(index: &Index, apps: &[&App], features: &[&Feature]) -> Compariso
         [] => index
             .features
             .iter()
-            .filter(|f| apps.iter().any(|a| claims(a).any(|c| c.feature == f.id)))
+            .filter(|f| apps.iter().any(|a| state_of(a, &f.id, None).is_some()))
             .collect(),
         some => some.to_vec(),
     };

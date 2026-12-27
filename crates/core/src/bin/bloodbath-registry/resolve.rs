@@ -169,7 +169,9 @@ fn access(
         match native_in_workspace(path, read)? {
             Some(native) => d.native = native,
             None => {
-                report.push(format!("access unknown: a workspace.blood at {tag} is not understood"));
+                report.push(format!(
+                    "access unknown: a workspace.blood at {tag}, or the package.blood beside it, is not understood"
+                ));
                 declared = None;
             }
         }
@@ -178,7 +180,9 @@ fn access(
 }
 
 /// Whether a `workspace.blood` beside `package` or in a folder above it lets
-/// its dependencies link native code. `None` when one is not understood.
+/// its dependencies link native code. Blood also applies the `grants` of the
+/// `package.blood` beside a `workspace.blood` to every package of the
+/// workspace. `None` when one of these files is not understood.
 fn native_in_workspace(
     package: &str,
     read: impl Fn(&str) -> Result<Option<String>, String>,
@@ -187,9 +191,17 @@ fn native_in_workspace(
     let mut folder = package;
     while !folder.is_empty() {
         folder = folder.rsplit_once('/').map_or("", |(above, _)| above);
-        let path = format!("{folder}/workspace.blood");
-        if let Some(text) = read(path.trim_start_matches('/'))? {
-            match access::workspace_allows_native(&text) {
+        for (file, block) in [("workspace.blood", "Workspace"), ("package.blood", "Package")] {
+            let path = format!("{folder}/{file}");
+            let path = path.trim_start_matches('/');
+            // The app's own is read already.
+            if path == package {
+                continue;
+            }
+            let Some(text) = read(path)? else {
+                break;
+            };
+            match access::allows_native(&text, block) {
                 Some(allows) => native |= allows,
                 None => return Ok(None),
             }
@@ -424,7 +436,7 @@ mod tests {
     use crate::test_support::{NEW, OLD, registry, release};
 
     #[test]
-    fn every_workspace_file_above_a_package_is_read() {
+    fn every_workspace_file_above_a_package_and_the_package_beside_it_is_read() {
         let native = "Workspace { grants: [Grant { allow_ffi: true }] }";
         let look = |package: &str, files: &[(&str, &str)]| {
             let asked = std::cell::RefCell::new(Vec::new());
@@ -439,8 +451,22 @@ mod tests {
         assert_eq!(found, Some(true));
         assert_eq!(
             asked,
-            ["apps/vein/workspace.blood", "apps/workspace.blood", "workspace.blood"]
+            [
+                "apps/vein/workspace.blood",
+                "apps/workspace.blood",
+                "workspace.blood",
+                "package.blood"
+            ]
         );
+        let beside = |root| [("workspace.blood", "Workspace {}"), ("package.blood", root)];
+        for (root, says) in [
+            ("Package { grants: [Grant { allow_ffi: true }] }", Some(true)),
+            ("Package { grants: [Grant { allow_ffi: false }] }", Some(false)),
+            ("?", None),
+        ] {
+            assert_eq!(look("apps/vein/package.blood", &beside(root)).0, says, "{root}");
+            assert_eq!(look("package.blood", &beside(root)).0, Some(false), "its own");
+        }
         assert_eq!(
             look("package.blood", &[]),
             (Some(false), vec!["workspace.blood".into()])

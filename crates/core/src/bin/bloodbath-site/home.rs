@@ -10,7 +10,7 @@ use crate::people::{contributed, own_contributed};
 use crate::shelves::{popular, ranks, swaps, today};
 use crate::static_files::asset;
 use crate::text::{category_name, chip_count, esc, stars};
-use bloodbath_core::access::{self, Status};
+use bloodbath_core::access::{self, Declared, Status};
 use bloodbath_core::api;
 use bloodbath_core::credits::PEOPLE;
 use bloodbath_core::features::{Claim, Feature};
@@ -77,7 +77,10 @@ fn search_data(index: &Index) -> String {
             });
             if let Some(d) = &a.meta.access {
                 // The link is required but not read.
-                app["meta"]["access"] = json!({ "caps": d.caps, "native": d.native, "link": "" });
+                app["meta"]["access"] = json!(Declared {
+                    link: String::new(),
+                    ..d.clone()
+                });
             }
             if !a.meta.features.is_empty() {
                 app["meta"]["features"] = a.meta.features.iter().map(search_claim).collect();
@@ -127,8 +130,7 @@ fn search_claim(c: &Claim) -> Value {
 
 /// How many apps have the label "Limited access".
 fn limited(index: &Index) -> usize {
-    let known = index.apps.iter().filter_map(access::of);
-    known.filter(|p| p.status == Status::Limited).count()
+    index.apps.iter().filter(|a| access::is_limited(a)).count()
 }
 
 /// The catalog in numbers: apps, those with limited access, and the
@@ -225,7 +227,6 @@ pub(super) fn home(index: &Index) -> String {
     let cats = categories(index);
     let (features, picked) = feature_menu(index).unwrap_or_default();
     let limited_chip = limited_chip(index);
-    let starred = index.apps.iter().any(|a| a.star_count().is_some());
     let mut body = format!(
         r##"<section class="hero" aria-labelledby="hero-title">
 <div class="hero-in wrap">
@@ -248,7 +249,7 @@ pub(super) fn home(index: &Index) -> String {
 <div class="filters">
 <div class="bar">
 <form class="filter" role="search" action="/#apps" method="get"><label class="sr" for="filter">Search the catalog</label>{search}<input id="filter" name="q" type="search" placeholder="Search apps, or a program you use" autocomplete="off"></form>
-{features}<label class="sort">Sort <select id="sort"><option value="" id="sort-default">Suggested</option>{by_stars}<option value="updated">Recently updated</option><option value="name">Name</option></select></label>
+{features}<label class="sort">Sort <select id="sort"><option value="" id="sort-default">Suggested</option><option value="stars">Most stars</option><option value="updated">Recently updated</option><option value="name">Name</option></select></label>
 </div>
 <div class="cats tiles" role="group" aria-label="Category"><button type="button" class="ink-red" data-category="" aria-pressed="true"><strong>All apps</strong>{all}</button>"##,
         search = icon("search"),
@@ -261,11 +262,6 @@ pub(super) fn home(index: &Index) -> String {
         swaps = swaps(index),
         ranks = ranks(index),
         all = chip_count(n),
-        by_stars = if starred {
-            r#"<option value="stars">Most stars</option>"#
-        } else {
-            ""
-        },
     );
     for (c, count) in &cats {
         let _ = write!(
@@ -648,7 +644,6 @@ mod tests {
         }
         let html = home(&index);
         assert!(html.contains("Have a look at these") && !html.contains("Popular"));
-        assert!(!html.contains("Most stars"));
         let shown = html.split(SEARCH_DATA).next().unwrap();
         for gone in ["for Windows", "brew", "test-installed", "winget", "scoop"] {
             assert!(!shown.contains(gone), "{gone}");

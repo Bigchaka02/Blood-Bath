@@ -16,11 +16,7 @@ use std::fmt::Write;
 pub(super) fn ranks(index: &Index) -> String {
     let mut recent: Vec<&App> = index.apps.iter().filter(|a| a.meta.released_at.is_some()).collect();
     recent.sort_by(|a, b| b.meta.released_at.cmp(&a.meta.released_at));
-    let checked: Vec<&App> = recent
-        .iter()
-        .copied()
-        .filter(|a| access::of(a).is_some_and(|p| p.status == access::Status::Limited))
-        .collect();
+    let checked: Vec<&App> = recent.iter().copied().filter(|a| access::is_limited(a)).collect();
     let mut desktop: Vec<&App> = index
         .apps
         .iter()
