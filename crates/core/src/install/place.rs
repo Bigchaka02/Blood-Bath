@@ -446,13 +446,13 @@ pub(super) fn find_app_bundle(dir: &Path) -> Option<PathBuf> {
     None
 }
 
-/// The programs a Mac app is made of, by name.
+/// The programs and scripts a Mac app is made of, by name.
 pub(super) fn bundle_programs(bundle: &Path) -> Result<Vec<(String, PathBuf)>> {
     let dir = bundle.join("Contents").join("MacOS");
     let mut found: Vec<_> = fs::read_dir(&dir)
         .map_err(io_at("read", &dir))?
         .flatten()
-        .filter(|e| content_of(&e.path()) == Content::Native)
+        .filter(|e| content_of(&e.path()) != Content::Other)
         .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
         .collect();
     found.sort();

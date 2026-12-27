@@ -5,27 +5,37 @@
 //! WebAssembly have no such mark. Nothing here runs a program, and any bytes
 //! at all are a valid question.
 
+use crate::platform::{Arch, Os, Platform};
 use serde::{Deserialize, Serialize};
 
 /// The section Blood's compiler adds; Mach-O has it as `__blood_blame`.
 const ELF_MARK: &[u8] = b".blood_blame";
 const MACHO_MARK: &[u8; 16] = b"__blood_blame\0\0\0";
 
-/// Whether Blood compiled `program`: a Linux one for x86-64 or ARM64, or a
-/// Mac one for ARM64, also inside a universal file. Code in other languages
-/// that is linked into it cannot be told from the file.
-pub fn detect(program: &[u8]) -> bool {
-    has_elf_mark(program)
-        .or_else(|| has_macho_mark(program))
-        .or_else(|| universal_arm64(program).and_then(has_macho_mark))
-        .unwrap_or(false)
+/// What Blood compiled `program` for: Linux on x86-64 or ARM64, or a Mac with
+/// ARM64, also inside a universal file. `None` when Blood did not compile it.
+/// Code in other languages that is linked into it cannot be told from the file.
+pub fn detect(program: &[u8]) -> Option<Platform> {
+    if let Some(marked) = has_elf_mark(program) {
+        let arch = match u16_at(program, 18)? {
+            AARCH64 => Arch::Aarch64,
+            _ => Arch::X86_64,
+        };
+        return marked.then_some(Platform { os: Os::Linux, arch });
+    }
+    let marked = has_macho_mark(program).or_else(|| universal_arm64(program).and_then(has_macho_mark))?;
+    marked.then_some(Platform {
+        os: Os::Macos,
+        arch: Arch::Aarch64,
+    })
 }
+
+const X86_64: u16 = 62;
+const AARCH64: u16 = 183;
 
 /// `None` when this is not an ELF program or library, or a broken one.
 /// Object files, which are not programs yet, do not count.
 fn has_elf_mark(elf: &[u8]) -> Option<bool> {
-    const X86_64: u16 = 62;
-    const AARCH64: u16 = 183;
     let program = elf.get(..6)? == b"\x7fELF\x02\x01"
         && matches!(u16_at(elf, 16)?, 2 | 3)
         && matches!(u16_at(elf, 18)?, X86_64 | AARCH64);
@@ -119,7 +129,7 @@ fn u64_at(bytes: &[u8], at: usize) -> Option<u64> {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Program {
     pub name: String,
-    /// Compiled by Blood.
+    /// Compiled by Blood, for the system its file is offered on.
     pub blood: bool,
     /// In bytes. 0: not recorded.
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -131,11 +141,11 @@ fn is_zero(n: &u64) -> bool {
 }
 
 impl Program {
-    /// The program `name`, whose file holds `bytes`.
-    pub fn read(name: String, bytes: &[u8]) -> Program {
+    /// The program `name`, whose file holds `bytes` and is for `platform`.
+    pub fn read(name: String, bytes: &[u8], platform: Platform) -> Program {
         Program {
             name,
-            blood: detect(bytes),
+            blood: detect(bytes) == Some(platform),
             size: bytes.len() as u64,
         }
     }
@@ -276,35 +286,35 @@ mod tests {
         let marked = &[("__PAGEZERO", ""), ("__TEXT", "__blood_blame")];
         let mac = macho(MACHO_ARM64, marked);
         let intel = macho(X86_64_MAC, marked);
-        for (program, bloods, what) in [
-            (BLOOD.to_vec(), true, "a real Linux program"),
-            (OTHER.to_vec(), false, "a real C program"),
-            (elf(2, 183, ".blood_blame"), true, "Linux ARM64"),
-            (elf(3, 62, ".blood_blame2"), false, "another section"),
-            (elf(3, 40, ".blood_blame"), false, "32-bit ARM"),
-            (elf(1, 62, ".blood_blame"), false, "an object file"),
-            (mac.clone(), true, "a Mac program"),
-            (macho(MACHO_ARM64, &[("__TEXT", "__text")]), false, "a C Mac program"),
+        for (program, made_for, what) in [
+            (BLOOD.to_vec(), "linux-x86_64", "a real Linux program"),
+            (OTHER.to_vec(), "", "a real C program"),
+            (elf(2, 183, ".blood_blame"), "linux-aarch64", "Linux ARM64"),
+            (elf(3, 62, ".blood_blame2"), "", "another section"),
+            (elf(3, 40, ".blood_blame"), "", "32-bit ARM"),
+            (elf(1, 62, ".blood_blame"), "", "an object file"),
+            (mac.clone(), "macos-aarch64", "a Mac program"),
+            (macho(MACHO_ARM64, &[("__TEXT", "__text")]), "", "a C Mac program"),
             (
                 macho(MACHO_ARM64, &[("__DATA", "__blood_blame")]),
-                false,
+                "",
                 "another segment",
             ),
-            (intel.clone(), false, "a program for Intel Macs"),
+            (intel.clone(), "", "a program for Intel Macs"),
             (
                 universal(&[(X86_64_MAC, intel.clone()), (MACHO_ARM64, mac.clone())]),
-                true,
+                "macos-aarch64",
                 "a universal Mac program",
             ),
-            (
-                universal(&[(X86_64_MAC, intel)]),
-                false,
-                "a universal one for Intel only",
-            ),
-            (b"#!/bin/sh\n".to_vec(), false, "a script"),
-            (Vec::new(), false, "nothing"),
+            (universal(&[(X86_64_MAC, intel)]), "", "a universal one for Intel only"),
+            (b"#!/bin/sh\n".to_vec(), "", "a script"),
+            (Vec::new(), "", "nothing"),
         ] {
-            assert_eq!(detect(&program), bloods, "{what}");
+            assert_eq!(
+                detect(&program).map(Platform::key).unwrap_or_default(),
+                made_for,
+                "{what}"
+            );
         }
     }
 

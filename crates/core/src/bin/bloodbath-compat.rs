@@ -239,7 +239,7 @@ fn test_one(app: &App, plan: &Plan, platform: Platform, root: &Path) -> Report {
         Err(e) => return report(Outcome::Fails, None, Some(format!("installing failed: {e}"))),
     };
     // Read before any of them starts.
-    let built = built(&receipt.executables);
+    let built = built(&receipt.executables, platform);
     let programs = programs(&receipt.executables, receipt.launch.as_deref());
     let failure = if let Some(wrong) = compat::disagreement(app, file, &built) {
         Some(wrong)
@@ -267,13 +267,13 @@ fn test_one(app: &App, plan: &Plan, platform: Platform, root: &Path) -> Report {
 }
 
 /// Whether Blood compiled each program placed on PATH, read from the files.
-fn built(executables: &[PathBuf]) -> Vec<Program> {
+fn built(executables: &[PathBuf], platform: Platform) -> Vec<Program> {
     executables
         .iter()
         .take(compat::PROGRAMS_MAX)
         .filter_map(|p| {
             let name = p.file_name()?.to_string_lossy().into_owned();
-            Some(Program::read(name, &fs::read(p).ok()?))
+            Some(Program::read(name, &fs::read(p).ok()?, platform))
         })
         .collect()
 }

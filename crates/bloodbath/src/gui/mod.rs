@@ -1007,7 +1007,7 @@ impl BloodBath {
         registry::cache_sample(&paths);
         let index = Arc::new(registry::load(&paths, &config.registry_url));
         let receipts = receipts::load_all(&paths);
-        let pending = install::updates(&index, &receipts);
+        let pending = install::updates(&index, &receipts, &host);
         let own = cfg!(windows).then(|| start_menu::own_state(&paths));
         // The copy it opened is gone, so it can only mean this one now.
         let own = match own {
@@ -1248,7 +1248,7 @@ impl BloodBath {
     }
 
     fn refresh_updates(&mut self) {
-        self.pending = install::updates(&self.index, &self.receipts);
+        self.pending = install::updates(&self.index, &self.receipts, &self.host);
     }
 
     /// Names of programs on this computer that `id` can take over.

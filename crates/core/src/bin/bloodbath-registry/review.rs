@@ -110,11 +110,15 @@ pub fn send_ahead(submitted: &[&str], policy: &Policy, vt: &mut dyn Scanner) {
     }
 }
 
-/// Why a submitted manifest needs a review: it is new, it now points at
-/// another repository, or a maintainer asked to check a listed app again
+/// Why a submitted manifest needs a review: it is new, its files or its access
+/// label now come from somewhere else, or a maintainer asked to check a listed app again
 /// (`recheck`). `None` for any other change.
 pub fn reason(submitted: &Manifest, base: Option<&Manifest>, recheck: bool) -> Option<String> {
     let canon = |u: &str| u.trim_end_matches('/').trim_end_matches(".git").to_lowercase();
+    let from_to = |what: &str, a: &Option<String>, b: &Option<String>| {
+        let said = |v: &Option<String>| v.as_deref().map_or("none".into(), plain);
+        Some(format!("{what} changed from {} to {}", said(a), said(b)))
+    };
     match base {
         None => Some("New app".into()),
         Some(b) if canon(&b.repository) != canon(&submitted.repository) => Some(format!(
@@ -122,6 +126,8 @@ pub fn reason(submitted: &Manifest, base: Option<&Manifest>, recheck: bool) -> O
             plain(&b.repository),
             plain(&submitted.repository)
         )),
+        Some(b) if b.anomaly != submitted.anomaly => from_to("Tool in Anomaly's feed", &b.anomaly, &submitted.anomaly),
+        Some(b) if b.package != submitted.package => from_to("Package file", &b.package, &submitted.package),
         Some(_) if recheck => Some("Listed app, checked again".into()),
         Some(_) => None,
     }
@@ -564,7 +570,13 @@ pub fn review_one(
 
     let files = files(&app.manifest, &app.meta.assets);
     let (owner, repo) = app.manifest.github()?;
-    let tag = app.meta.latest_version.as_deref();
+    // A version in Anomaly's feed names no tag: its files say not which source
+    // they were built from, so a maintainer decides.
+    let tag = app
+        .meta
+        .latest_version
+        .as_deref()
+        .filter(|_| app.manifest.anomaly.is_none());
     let compiled = compiled::check(&looked, &app.meta.blood);
     let mut checks = vec![compiled, provenance(&files, owner, repo, tag, gh)];
     if app.new_project() {
@@ -800,7 +812,7 @@ mod tests {
     }
 
     #[test]
-    fn only_new_apps_and_moved_repositories_are_reviewed() {
+    fn only_new_apps_and_new_sources_are_reviewed() {
         let a = manifest("https://github.com/a/tool");
         assert_eq!(reason(&a, None, false).as_deref(), Some("New app"));
         assert_eq!(reason(&a, Some(&manifest("https://github.com/A/tool/")), false), None);
@@ -808,6 +820,17 @@ mod tests {
             reason(&a, Some(&manifest("https://github.com/b/tool")), false)
                 .unwrap()
                 .starts_with("Repository changed")
+        );
+        let (mut feed, mut package) = (a.clone(), a.clone());
+        feed.anomaly = Some("tool".into());
+        package.package = Some("apps/tool/package.blood".into());
+        assert_eq!(
+            reason(&feed, Some(&a), false).as_deref(),
+            Some("Tool in Anomaly's feed changed from none to tool")
+        );
+        assert_eq!(
+            reason(&a, Some(&package), false).as_deref(),
+            Some("Package file changed from apps/tool/package.blood to none")
         );
     }
 

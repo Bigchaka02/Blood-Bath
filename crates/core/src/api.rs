@@ -7,7 +7,7 @@
 use crate::access::{self, Access};
 use crate::compat::Outcome;
 use crate::features::{self, Claim, Feature, Source, State, claims, state_of};
-use crate::install::{self, Plan};
+use crate::install::{self, Host, Plan};
 use crate::manifest::{Kind, Relation};
 use crate::platform::{Arch, Os};
 use crate::receipts::{Receipt, Verification};
@@ -717,8 +717,8 @@ fn checked(v: Verification) -> bool {
     v.is_verified() && v != Verification::PackageManager
 }
 
-pub fn installed(index: &Index, receipts: &[Receipt]) -> Vec<Installed> {
-    let updates = install::updates(index, receipts);
+pub fn installed(index: &Index, receipts: &[Receipt], host: &Host) -> Vec<Installed> {
+    let updates = install::updates(index, receipts, host);
     receipts
         .iter()
         .map(|r| Installed {

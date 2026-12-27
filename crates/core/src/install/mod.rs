@@ -708,17 +708,21 @@ pub fn behind(r: &Receipt, latest: &str) -> Option<String> {
     })
 }
 
-/// Updates known from the (synced) index; costs no network requests.
-pub fn updates(index: &Index, installed: &[Receipt]) -> Vec<Update> {
+/// Updates known from the (synced) index; costs no network requests. A
+/// release without a file for `host` is none, except for what a package
+/// manager installed: that one knows its own files.
+pub fn updates(index: &Index, installed: &[Receipt], host: &Host) -> Vec<Update> {
     installed
         .iter()
         .filter_map(|r| {
-            let latest = index.app(&r.id)?.meta.latest_version.clone()?;
+            let app = index.app(&r.id)?;
+            let latest = app.meta.latest_version.clone()?;
             // The registry never offers a pulled release; an old cached index might.
             if index.block(&r.id, Some(&latest), None).is_some() {
                 return None;
             }
-            version::is_newer(&latest, &r.version).then(|| Update {
+            let here = || matches!(r.method, Method::Package { .. }) || plan::fits(app, host);
+            (version::is_newer(&latest, &r.version) && here()).then(|| Update {
                 id: r.id.clone(),
                 name: r.name.clone(),
                 installed: r.version.clone(),

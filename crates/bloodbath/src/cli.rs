@@ -1111,7 +1111,7 @@ pub fn run(cmd: Command) -> Result<()> {
             let installed = receipts::load_all(&ctx.paths);
             let mut failed = Failed::default();
             let mut ready = Vec::new();
-            for u in install::updates(&ctx.index, &installed) {
+            for u in install::updates(&ctx.index, &installed, &ctx.host) {
                 if !ctx.config.auto_update.contains(&u.id) {
                     continue;
                 }
@@ -1158,7 +1158,7 @@ pub fn run(cmd: Command) -> Result<()> {
                 return update_self(&ctx, yes, false);
             }
             let installed = receipts::load_all(&ctx.paths);
-            let updates = install::updates(&ctx.index, &installed);
+            let updates = install::updates(&ctx.index, &installed, &ctx.host);
             let selected: Vec<_> = match (&app, all) {
                 (Some(a), _) => {
                     let id = ctx.app(a)?.id().to_string();
@@ -1240,13 +1240,16 @@ pub fn run(cmd: Command) -> Result<()> {
         Command::List { json } => {
             let installed = receipts::load_all(&ctx.paths);
             if json {
-                return print_json(&api::List::new(&ctx.index, api::installed(&ctx.index, &installed)));
+                return print_json(&api::List::new(
+                    &ctx.index,
+                    api::installed(&ctx.index, &installed, &ctx.host),
+                ));
             }
             ctx.warn_pulled();
             if installed.is_empty() {
                 say!("Nothing installed yet. Try `bloodbath search jq`.");
             }
-            let updates = install::updates(&ctx.index, &installed);
+            let updates = install::updates(&ctx.index, &installed, &ctx.host);
             for r in installed {
                 let up = updates
                     .iter()

@@ -211,7 +211,7 @@
         "description": "What the offered release may use of the computer, as the project's package.blood declares it. Blood's compiler checks that; BloodBath has not repeated the check, and it is not a sandbox.",
         "required": ["status", "label", "note", "evidence"],
         "properties": {
-          "status": { "type": "string", "enum": ["limited", "partly", "full", "unknown"], "description": "limited: only what the note names. partly: limited, but it can start other programs, has native code or has a program that is not Blood's. full: the project sets no limit, which is common and not a sign of anything bad. unknown: not read, which is not the same as full." },
+          "status": { "type": "string", "enum": ["limited", "partly", "full", "unknown"], "description": "limited: only what the note names. partly: limited, but it can start other programs, has native code, uses other packages of the project, which can allow more, or has a program that is not Blood's. full: the project sets no limit, which is common and not a sign of anything bad. unknown: not read, which is not the same as full." },
           "label": { "type": "string" },
           "note": { "type": "string", "description": "What the app may use, and what the status does not mean, to show with it." },
           "evidence": { "type": ["string", "null"], "format": "uri", "description": "The project's package.blood at the release's tag." }

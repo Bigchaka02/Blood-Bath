@@ -568,6 +568,16 @@ pub(super) fn plan_with(app: &App, host: &Host, config: &Config, offers: Offers)
     Ok(p)
 }
 
+/// Whether the release on offer can be installed on `host` without falling
+/// back to a package manager.
+pub(super) fn fits(app: &App, host: &Host) -> bool {
+    let direct = Config {
+        use_package_managers: false,
+        ..Config::default()
+    };
+    default_plan(app, host, &direct, &|_, _| false).is_ok()
+}
+
 /// A direct download if one fits, else a package manager.
 fn default_plan(app: &App, host: &Host, config: &Config, offers: Offers) -> Result<Plan> {
     let os = host.platform.os;

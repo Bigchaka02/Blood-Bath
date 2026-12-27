@@ -338,7 +338,7 @@ impl<R: BufRead, W: Write> Server<R, W> {
                 let installed = receipts::load_all(&self.ctx.paths);
                 Ok(Answer::data(json!(api::List::new(
                     &self.ctx.index,
-                    api::installed(&self.ctx.index, &installed)
+                    api::installed(&self.ctx.index, &installed, &self.ctx.host)
                 ))))
             }
             "transfuse" => Ok(self.transfuse()),
@@ -433,7 +433,7 @@ impl<R: BufRead, W: Write> Server<R, W> {
             }
             (Change::Update, Some(r))
                 if !matches!(r.method, Method::Package { .. })
-                    && !install::updates(&ctx.index, std::slice::from_ref(r))
+                    && !install::updates(&ctx.index, std::slice::from_ref(r), &ctx.host)
                         .iter()
                         .any(|u| u.id == id) =>
             {
@@ -445,9 +445,16 @@ impl<R: BufRead, W: Write> Server<R, W> {
                         b.reason
                     )));
                 }
+                let newer = app.meta.latest_version.as_deref();
+                let none_here = newer.is_some_and(|v| version::is_newer(v, &r.version));
                 return Ok(Answer::text(format!(
-                    "{} is up to date.",
-                    version::titled(&r.name, &r.version)
+                    "{} is {}",
+                    version::titled(&r.name, &r.version),
+                    if none_here {
+                        "the newest release that works on this computer."
+                    } else {
+                        "up to date."
+                    }
                 )));
             }
             _ => {}

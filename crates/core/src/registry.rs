@@ -338,6 +338,10 @@ impl App {
         let Some((owner, repo)) = self.manifest.github() else {
             return Vec::new();
         };
+        // GitHub cannot attest what is published in Anomaly's own feed.
+        if self.manifest.anomaly.is_some() {
+            return Vec::new();
+        }
         let page = format!("{}/apps/{}/", crate::api::SITE, self.id());
         let release = self
             .meta
@@ -876,6 +880,9 @@ mod tests {
         assert!(body.contains("the files of 1.2.0 were built"), "{body}");
         assert!(!query.contains(' ') && !query.contains('\n'));
 
+        app.manifest.anomaly = Some("tool".into());
+        assert!(app.fixes().is_empty(), "its files are not on GitHub");
+        app.manifest.anomaly = None;
         app.manifest.repository = "https://codeberg.org/someone/tool".into();
         assert!(app.fixes().is_empty());
     }

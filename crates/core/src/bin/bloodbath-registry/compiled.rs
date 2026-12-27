@@ -130,6 +130,7 @@ pub fn look(
     mut scans: Option<&mut Scans<'_>>,
 ) -> Result<Vec<String>, Why> {
     let (mut good, mut left_out, mut waiting) = (Vec::new(), Vec::new(), Vec::new());
+    let mut refused = Vec::new();
     let files = downloads(&app.manifest, &app.meta.assets);
     if files.is_empty() {
         return Err(Why::Refused(NO_DOWNLOAD.into()));
@@ -143,6 +144,7 @@ pub fn look(
         let (found, file) = match looked {
             Ok(looked) => looked,
             Err(Why::Refused(why)) => {
+                refused.push(file.name);
                 left_out.push(why);
                 continue;
             }
@@ -163,6 +165,13 @@ pub fn look(
         return Err(Why::Refused(left_out.join("; ")));
     }
     let names: Vec<String> = good.iter().map(|f| f.file.clone()).collect();
+    // The manifest picks it for a system it is not for, and would go on doing so.
+    if refused.iter().any(|name| names.contains(name)) {
+        return Err(Why::Refused(format!(
+            "{}. Name the processors its files are for with `arches` in the manifest",
+            left_out.join("; ")
+        )));
+    }
     app.meta.assets = with_checks(&app.meta.assets, &names);
     app.meta.platforms = downloads(&app.manifest, &app.meta.assets)
         .iter()
@@ -303,14 +312,24 @@ fn read(app: &App, file: &Fetched) -> Result<blood::Download, Why> {
     }
     let mut programs = Vec::new();
     for (name, path) in opened {
-        if !is_valid_binary(&name) {
+        // Only programs for PATH need a name that is easy to type.
+        let in_bundle = path.parent().is_some_and(|p| p.ends_with("Contents/MacOS"));
+        if !is_valid_binary(&if in_bundle {
+            name.replace(' ', "-")
+        } else {
+            name.clone()
+        }) {
             return Err(Why::Refused(format!(
                 "a program in {} has a name BloodBath does not accept: {}",
                 file.name,
                 clean(&name, 64)
             )));
         }
-        programs.push(Program::read(name, &read_program(&path).map_err(unknown)?));
+        programs.push(Program::read(
+            name,
+            &read_program(&path).map_err(unknown)?,
+            file.platform,
+        ));
     }
     let found = [blood::Download {
         file: file.name.clone(),
@@ -318,7 +337,7 @@ fn read(app: &App, file: &Fetched) -> Result<blood::Download, Why> {
     }];
     if blood::kind(&found).is_none() {
         return Err(Why::Refused(format!(
-            "none of its {} programs was compiled by Blood: {} in {}. A tool for Blood that is written in another \
+            "none of its programs was compiled by Blood for {}: {} in {}. A tool for Blood that is written in another \
              language does not belong here",
             file.platform,
             blood::names(&found, false),
@@ -434,7 +453,11 @@ fn program(name: String, path: &Path) -> Result<Option<Program>, String> {
     let program = [b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"]
         .iter()
         .any(|magic| bytes.starts_with(*magic));
-    Ok((program && !library).then(|| Program::read(name, &bytes)))
+    Ok((program && !library).then(|| Program {
+        name,
+        blood: blood::detect(&bytes).is_some(),
+        size: bytes.len() as u64,
+    }))
 }
 
 /// A folder of its own, removed when done.
@@ -664,7 +687,7 @@ mod tests {
         assert!(
             failed[0]
                 .1
-                .contains("none of its Linux x86-64 programs was compiled by Blood"),
+                .contains("none of its programs was compiled by Blood for Linux x86-64: "),
             "{failed:?}"
         );
 
@@ -676,6 +699,31 @@ mod tests {
 
         let changed = look_once(&mut resolved("v1", &other).app, &mut |_| Ok(elf("blood")));
         assert_eq!(check(&changed, &[]).outcome, Outcome::Human, "{changed:?}");
+    }
+
+    /// `blood`, marked as a program for ARM64.
+    fn arm64() -> Vec<u8> {
+        let mut program = elf("blood");
+        program[18] = 183;
+        program
+    }
+
+    #[test]
+    fn a_file_is_offered_only_on_the_system_it_is_for() {
+        let mut any = resolved("v1", &elf("blood")).app;
+        any.meta.assets[0].name = "tool-linux".into();
+        let install = |more: &str| {
+            let route = "[linux]\ntype = \"binary\"\nasset_pattern = \"tool-linux\"\n";
+            toml::from_str(&format!("{route}{more}")).unwrap()
+        };
+        any.manifest.install = install("");
+        let found = look_once(&mut any, &mut |_| Ok(elf("blood")));
+        assert!(
+            matches!(&found, Err(Why::Refused(why)) if why.contains("for Linux ARM64") && why.contains("`arches`")),
+            "{found:?}"
+        );
+        any.manifest.install = install("arches = [\"x86_64\"]\n");
+        assert_eq!(look_once(&mut any, &mut |_| Ok(elf("blood"))), Ok(Vec::new()));
     }
 
     /// An app with a file for each system: `blood` for Linux, and `mac`.
@@ -690,7 +738,7 @@ mod tests {
         };
         r.app.meta.assets = vec![
             file(NAME, &elf("blood")),
-            file("tool-aarch64-linux", &elf("blood")),
+            file("tool-aarch64-linux", &arm64()),
             file("tool-macos-arm64", mac),
             file("tool-macos-arm64.sha256", b""),
         ];
@@ -702,7 +750,11 @@ mod tests {
         let mut asked = Vec::new();
         let mut get = |url: &str| {
             asked.push(url.to_string());
-            Ok(elf(if url.contains("macos") { "other" } else { "blood" }))
+            Ok(match url {
+                url if url.contains("macos") => elf("other"),
+                url if url.contains("aarch64") => arm64(),
+                _ => elf("blood"),
+            })
         };
         let first = mark_one(on_each_system("v1", &elf("other")), &Before::new(), &mut get);
         let app = &first.resolved[0].app;

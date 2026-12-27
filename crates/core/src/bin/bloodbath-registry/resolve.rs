@@ -5,7 +5,7 @@ use super::compiled;
 use super::icon;
 use super::release_files::{Files, files};
 use super::validate::{select, validate, without_blocked};
-use bloodbath_core::access::Declared;
+use bloodbath_core::access::{self, Declared};
 use bloodbath_core::manifest::{Kind, Manifest, is_valid_icon};
 use bloodbath_core::policy::{Policy, established, large, now_secs};
 use bloodbath_core::registry::{App, Meta};
@@ -157,14 +157,45 @@ fn access(
         return Ok(None);
     }
     let path = m.package.as_deref().unwrap_or("package.blood");
-    let text = github::raw_file(owner, repo, tag, path).map_err(|e| format!("{}: {e}", m.id))?;
+    let read = |path: &str| github::raw_file(owner, repo, tag, path).map_err(|e| format!("{}: {e}", m.id));
+    let text = read(path)?;
     let found = text.is_some();
-    let declared = text.and_then(|t| Declared::read(&t, github::file_page(owner, repo, tag, path)));
+    let mut declared = text.and_then(|t| Declared::read(&t, github::file_page(owner, repo, tag, path)));
     if declared.is_none() && (found || m.package.is_some()) {
         let why = if found { "not understood" } else { "not there" };
         report.push(format!("access unknown: {path} at {tag} is {why}"));
     }
+    if let Some(d) = declared.as_mut().filter(|d| d.is_limited()) {
+        match native_in_workspace(path, read)? {
+            Some(native) => d.native = native,
+            None => {
+                report.push(format!("access unknown: a workspace.blood at {tag} is not understood"));
+                declared = None;
+            }
+        }
+    }
     Ok(declared)
+}
+
+/// Whether a `workspace.blood` beside `package` or in a folder above it lets
+/// its dependencies link native code. `None` when one is not understood.
+fn native_in_workspace(
+    package: &str,
+    read: impl Fn(&str) -> Result<Option<String>, String>,
+) -> Result<Option<bool>, String> {
+    let mut native = false;
+    let mut folder = package;
+    while !folder.is_empty() {
+        folder = folder.rsplit_once('/').map_or("", |(above, _)| above);
+        let path = format!("{folder}/workspace.blood");
+        if let Some(text) = read(path.trim_start_matches('/'))? {
+            match access::workspace_allows_native(&text) {
+                Some(allows) => native |= allows,
+                None => return Ok(None),
+            }
+        }
+    }
+    Ok(Some(native))
 }
 
 /// The sha256 of each file of `release` that a GitHub Actions bot uploaded.
@@ -391,6 +422,31 @@ pub(super) fn resolve_each(manifests: Vec<Manifest>, policy: &Policy) -> (Vec<Re
 mod tests {
     use super::*;
     use crate::test_support::{NEW, OLD, registry, release};
+
+    #[test]
+    fn every_workspace_file_above_a_package_is_read() {
+        let native = "Workspace { grants: [Grant { allow_ffi: true }] }";
+        let look = |package: &str, files: &[(&str, &str)]| {
+            let asked = std::cell::RefCell::new(Vec::new());
+            let found = native_in_workspace(package, |path| {
+                asked.borrow_mut().push(path.to_string());
+                let file = files.iter().find(|(name, _)| *name == path);
+                Ok(file.map(|(_, text)| text.to_string()))
+            });
+            (found.unwrap(), asked.into_inner())
+        };
+        let (found, asked) = look("apps/vein/package.blood", &[("workspace.blood", native)]);
+        assert_eq!(found, Some(true));
+        assert_eq!(
+            asked,
+            ["apps/vein/workspace.blood", "apps/workspace.blood", "workspace.blood"]
+        );
+        assert_eq!(
+            look("package.blood", &[]),
+            (Some(false), vec!["workspace.blood".into()])
+        );
+        assert_eq!(look("package.blood", &[("workspace.blood", "?")]).0, None);
+    }
 
     #[test]
     fn check_still_validates_the_whole_registry() {

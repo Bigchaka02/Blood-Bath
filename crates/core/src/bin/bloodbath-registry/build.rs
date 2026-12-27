@@ -124,6 +124,11 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
     };
     println!("{} applications unchanged, {} to look up", apps.len(), changed.len());
     let mut alerts = Alerts::default();
+    let feed: Vec<String> = changed
+        .iter()
+        .filter(|m| m.anomaly.is_some())
+        .map(|m| m.id.clone())
+        .collect();
     let (resolved, mut failed) = resolve_each(changed, &policy);
     let scans = vt.as_mut().map(|vt| compiled::Scans {
         vt,
@@ -133,7 +138,7 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
     let mut resolved = marked.resolved;
     apps.extend(marked.kept);
     failed.extend(marked.failed);
-    apps.extend(keep_failed(failed, &before, &policy, &mut alerts)?);
+    apps.extend(keep_failed(failed, &feed, &before, &policy, &mut alerts)?);
     let mut budget = verified::BUDGET;
     verified::mark(&mut resolved, &before, &mut verified::GitHub, &mut budget);
     apps.extend(reconcile(resolved, &before, &policy, &mut alerts));

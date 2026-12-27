@@ -41,57 +41,42 @@ pub struct Declared {
     pub caps: Option<Vec<String>>,
     /// It links code that is not Blood's, or lets a dependency do so.
     pub native: bool,
+    /// It uses other packages of the project. Blood limits those by what they
+    /// declare themselves, and they may have native code without this one
+    /// saying so.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub own_packages: bool,
     /// The file, at the release's tag.
     pub link: String,
 }
 
 impl Declared {
     /// `None` when `text` does not hold exactly one `Package { … }`, or says
-    /// something of `caps` that this does not understand: then nobody knows.
+    /// something of `caps` or `deps` that this does not understand: then
+    /// nobody knows.
     pub fn read(text: &str, link: String) -> Option<Declared> {
-        let tokens = tokens(text);
-        let mut starts = tokens.windows(2).enumerate().filter(|(_, w)| *w == ["Package", "{"]);
-        let (start, None) = (starts.next()?.0 + 2, starts.next()) else {
-            return None;
-        };
-        let mut depth = 1;
-        let mut end = start;
-        // Where each of the package's own fields starts.
-        let mut fields = Vec::new();
-        while depth > 0 {
-            match *tokens.get(end)? {
-                "{" | "[" | "(" => depth += 1,
-                "}" | "]" | ")" => depth -= 1,
-                _ if depth == 1 && tokens.get(end + 1) == Some(&":") => fields.push(end),
-                _ => {}
-            }
-            end += 1;
-        }
-        let package = &tokens[start..end - 1];
-        let field = |name: &str| -> Result<Option<&[&str]>, ()> {
-            let mut found = fields.iter().enumerate().filter(|(_, at)| tokens[**at] == name);
-            let Some((i, at)) = found.next() else {
-                return Ok(None);
-            };
-            if found.next().is_some() {
-                return Err(());
-            }
-            let value = &tokens[at + 2..fields.get(i + 1).copied().unwrap_or(end - 1)];
-            let value = value.strip_suffix(&[","]).unwrap_or(value);
-            Ok((value != [".", "None"]).then_some(value))
-        };
-        let caps = match field("caps").ok()? {
+        let tokens = tokens(text)?;
+        let package = Block::only(&tokens, "Package")?;
+        let caps = match package.field("caps").ok()? {
             Some(value) => Some(caps(value)?),
             None => None,
         };
-        let allows = package
-            .windows(3)
-            .any(|w| w[..2] == ["allow_ffi", ":"] && w[2] != "false");
+        let own_packages = match package.field("deps").ok()? {
+            // Without a limit there is nothing they could go past.
+            Some(deps) if caps.is_some() => own_packages(deps)?,
+            _ => false,
+        };
         Some(Declared {
             caps,
-            native: allows || field("ffi").ok()?.is_some(),
+            native: package.allows_native() || package.field("ffi").ok()?.is_some(),
+            own_packages,
             link,
         })
+    }
+
+    /// It sets a limit, and names nothing that goes past it.
+    pub fn is_limited(&self) -> bool {
+        self.caps.is_some() && !self.native && !self.own_packages && !self.may("Process")
     }
 
     fn may(&self, cap: &str) -> bool {
@@ -104,6 +89,89 @@ impl Declared {
         uses.dedup();
         and_list(uses)
     }
+}
+
+/// Whether the `workspace.blood` in `text` lets a dependency of its packages
+/// link native code. `None` when it is not understood.
+pub fn workspace_allows_native(text: &str) -> Option<bool> {
+    let tokens = tokens(text)?;
+    Some(Block::only(&tokens, "Workspace")?.allows_native())
+}
+
+/// What is between the braces of `Name { … }`.
+struct Block<'a> {
+    inside: &'a [&'a str],
+    /// Where each of its own fields starts.
+    fields: Vec<usize>,
+}
+
+impl<'a> Block<'a> {
+    /// The block whose `{` is right before `tokens`.
+    fn at(tokens: &'a [&'a str]) -> Option<Block<'a>> {
+        let (mut depth, mut end, mut fields) = (1, 0, Vec::new());
+        while depth > 0 {
+            match *tokens.get(end)? {
+                "{" | "[" | "(" => depth += 1,
+                "}" | "]" | ")" => depth -= 1,
+                _ if depth == 1 && tokens.get(end + 1) == Some(&":") => fields.push(end),
+                _ => {}
+            }
+            end += 1;
+        }
+        Some(Block {
+            inside: &tokens[..end - 1],
+            fields,
+        })
+    }
+
+    /// `None` when there is not exactly one `name { … }`.
+    fn only(tokens: &'a [&'a str], name: &str) -> Option<Block<'a>> {
+        let mut starts = tokens.windows(2).enumerate().filter(|(_, w)| *w == [name, "{"]);
+        let (Some((start, _)), None) = (starts.next(), starts.next()) else {
+            return None;
+        };
+        Block::at(&tokens[start + 2..])
+    }
+
+    /// The value of its field `name`, if it has one that is not `.None`. An
+    /// error when it is there twice.
+    fn field(&self, name: &str) -> Result<Option<&'a [&'a str]>, ()> {
+        let mut found = self
+            .fields
+            .iter()
+            .enumerate()
+            .filter(|(_, at)| self.inside[**at] == name);
+        let Some((i, at)) = found.next() else {
+            return Ok(None);
+        };
+        if found.next().is_some() {
+            return Err(());
+        }
+        let end = self.fields.get(i + 1).copied().unwrap_or(self.inside.len());
+        let value = &self.inside[at + 2..end];
+        let value = value.strip_suffix(&[","]).unwrap_or(value);
+        Ok((value != [".", "None"]).then_some(value))
+    }
+
+    fn allows_native(&self) -> bool {
+        self.inside
+            .windows(3)
+            .any(|w| w[..2] == ["allow_ffi", ":"] && w[2] != "false")
+    }
+}
+
+/// Whether one of `[Dep { … }, …]` is a package of the same project: only
+/// `.Blood` and `.Git` name one that is fetched.
+fn own_packages(deps: &[&str]) -> Option<bool> {
+    let mut rest = deps.strip_prefix(&["["])?.strip_suffix(&["]"])?;
+    let mut own = false;
+    while !rest.is_empty() {
+        let dep = Block::at(rest.strip_prefix(&["Dep", "{"])?)?;
+        own |= !matches!(dep.field("source").ok()?, Some([".", "Blood" | "Git", ..]));
+        rest = &rest[dep.inside.len() + 3..];
+        rest = rest.strip_prefix(&[","]).unwrap_or(rest);
+    }
+    Some(own)
 }
 
 /// `[.Fs, .Net]`, also inside `.Some { value: … }`, with names Blood has.
@@ -121,14 +189,26 @@ fn caps(value: &[&str]) -> Option<Vec<String>> {
         .collect()
 }
 
-/// The words and signs of Blood code, without its comments. A string is one `"`.
-fn tokens(text: &str) -> Vec<&str> {
+/// The most text that is read. Real files have a few KB.
+const MAX_BYTES: usize = 1024 * 1024;
+
+/// The words and signs of Blood code, without its comments. A string is one
+/// `"`. `None` for what this does not read as Blood does: raw strings and
+/// names (`r"…"`, `r#…`), `"""` blocks, characters (`'"'`), and a line that
+/// ends in `\r` alone.
+fn tokens(text: &str) -> Option<Vec<&str>> {
+    let lone_cr = text.replace("\r\n", "").contains('\r');
+    if text.len() > MAX_BYTES || lone_cr {
+        return None;
+    }
     let mut out = Vec::new();
     let mut rest = text;
     while let Some(c) = rest.chars().next() {
         let word = |c: char| c.is_alphanumeric() || c == '_';
         let len = if rest.starts_with("//") {
             rest.find('\n').unwrap_or(rest.len())
+        } else if c == '\'' || rest.starts_with("\"\"\"") {
+            return None;
         } else if c == '"' {
             let mut escaped = false;
             let end = rest[1..].find(|c| {
@@ -140,6 +220,9 @@ fn tokens(text: &str) -> Vec<&str> {
             end.map_or(rest.len(), |end| end + 2)
         } else {
             let len = rest.find(|c| !word(c)).unwrap_or(rest.len()).max(c.len_utf8());
+            if &rest[..len] == "r" && rest[len..].starts_with(['"', '#']) {
+                return None;
+            }
             if !c.is_whitespace() {
                 out.push(&rest[..len]);
             }
@@ -147,7 +230,7 @@ fn tokens(text: &str) -> Vec<&str> {
         };
         rest = &rest[len..];
     }
-    out
+    Some(out)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -206,7 +289,7 @@ fn status(app: &App) -> Option<Status> {
     Some(match (&app.meta.access, app.blood()) {
         (None, _) => Status::Unknown,
         (Some(d), _) if d.caps.is_none() => Status::Full,
-        (Some(d), kind) if d.native || d.may("Process") || kind == Some(Kind::Partly) => Status::Partly,
+        (Some(d), kind) if !d.is_limited() || kind == Some(Kind::Partly) => Status::Partly,
         (Some(_), None) => Status::Unknown,
         (Some(_), Some(_)) => Status::Limited,
     })
@@ -237,15 +320,20 @@ fn note(status: Status, declared: Option<&Declared>, kind: Option<Kind>) -> Stri
             "it can start other programs, which have no such limit",
         ),
         (d.native, "it has native code, which Blood does not check"),
+        (
+            d.own_packages,
+            "it uses other packages of the project, which can allow more",
+        ),
         (kind == Some(Kind::Partly), "some of its programs are not Blood's"),
     ];
-    let but = match and_list(gaps.into_iter().filter_map(|(is, gap)| is.then_some(gap))) {
+    let gaps: Vec<&str> = gaps.into_iter().filter_map(|(is, gap)| is.then_some(gap)).collect();
+    let but = match gaps.join("; ") {
         none if none.is_empty() => none,
         gaps => format!(", but {gaps}"),
     };
     format!(
         "The project's source limits it to {uses}{but}. Blood's compiler checks that limit; BloodBath has not repeated \
-         the check. It is not a sandbox, and other packages in the same project may allow more."
+         the check. It is not a sandbox."
     )
 }
 
@@ -311,8 +399,11 @@ mod tests {
 
     #[test]
     fn a_package_file_is_read_as_blood_reads_it() {
-        let read = |text: &str| Declared::read(text, String::new()).map(|d| (d.caps.map(|c| c.join(" ")), d.native));
-        let limited = |caps: &str, native| Some((Some(caps.to_string()), native));
+        let read = |text: &str| {
+            Declared::read(text, String::new()).map(|d| (d.caps.map(|c| c.join(" ")), d.native, d.own_packages))
+        };
+        let limited = |caps: &str, native| Some((Some(caps.to_string()), native, false));
+        let beside_others = |caps: &str| Some((Some(caps.to_string()), false, true));
         for (text, says) in [
             // hemo: its dependencies' limits are not its own.
             (
@@ -320,7 +411,7 @@ mod tests {
                  // Only `src` is walked. caps: [.Fs]\n    src: \"src\"\n    ffi: Ffi {}\n    deps: [\n        \
                  Dep { name: \"tar\", source: .Blood }\n        \
                  Dep { name: \"tui\", source: .Blood, caps: [.Env], allow_ffi: true }\n    ]\n}\n",
-                Some((None, true)),
+                Some((None, true, false)),
             ),
             // bloodshot's tools: nothing but limits.
             (
@@ -329,7 +420,7 @@ mod tests {
             ),
             // thorn: on one line, and native in two ways.
             (
-                "Package {\n    deps: [Dep { name: \"casket\", allow_ffi: true }, Dep { name: \"psychoscript\", caps: [] }]\n    \
+                "Package {\n    deps: [Dep { name: \"casket\", source: .Blood, allow_ffi: true }, Dep { name: \"psychoscript\", source: .Git { url: \"x\" } }]\n    \
                  caps: [.Fs, .Tty]\n    ffi: .Some { value: Ffi { symbols:[\"thorn_*\"] } }\n}\n",
                 limited("Fs Tty", true),
             ),
@@ -341,16 +432,40 @@ mod tests {
                 limited("Net Env", true),
             ),
             (
-                "Package { caps: [], ffi: .None, deps: [Dep { allow_ffi: false }] }",
+                "Package { caps: [], ffi: .None, deps: [Dep { source: .Blood, allow_ffi: false }] }",
                 limited("", false),
             ),
             (
                 "Package { name: \"a } caps: [.Fs] \\\" {\", caps: .Some { value: [.Fs] } }",
                 limited("Fs", false),
             ),
-            ("Package { name: \"a\" }", Some((None, false))),
+            ("Package { name: \"a\" }", Some((None, false, false))),
+            // Packages of the same project, but not those for its tests only.
+            (
+                "Package { caps: [.Fs], deps: [Dep { name: \"a\", source: .Blood }, Dep { name: \"b\", caps: [.Fs] }] }",
+                beside_others("Fs"),
+            ),
+            (
+                "Package { caps: [.Fs], deps: [Dep { source: .Path { path: \"../b\" } }], }",
+                beside_others("Fs"),
+            ),
+            (
+                "Package { caps: [.Fs], deps: [], test_deps: [Dep { name: \"b\" }] }",
+                limited("Fs", false),
+            ),
+            (
+                "Package {\r\n    // it's r\"raw\"\r\n    caps: [.Fs]\r\n    name: \"tar\"\r\n}",
+                limited("Fs", false),
+            ),
             // Not understood, so not known.
             ("Package { caps: ALL }", None),
+            ("Package { caps: [], deps: SHARED }", None),
+            ("Package { caps: [], name: r\"a\" }", None),
+            ("Package { caps: [], name: r#\"a\"# }", None),
+            ("Package { caps: [], name: \"\"\"a\"\"\" }", None),
+            ("Package { caps: [], at: '\"' }", None),
+            ("Package { caps: [] // one line\r ffi: Ffi {}\n }", None),
+            (&format!("Package {{ caps: [] }}{}", " ".repeat(MAX_BYTES)), None),
             ("Package { caps: [.Fs, .Everything] }", None),
             ("Package { caps: [], caps: [.Fs] }", None),
             ("Package { caps: [] } Package { name: \"b\" }", None),
@@ -358,7 +473,22 @@ mod tests {
             ("Package { name: \"a, caps: [] }", None),
             ("", None),
         ] {
-            assert_eq!(read(text), says, "{text}");
+            assert_eq!(read(text), says, "{}", &text[..text.len().min(300)]);
+        }
+    }
+
+    #[test]
+    fn a_workspace_can_let_native_code_in() {
+        for (text, says) in [
+            ("Workspace { members: [\"apps/*\"] }", Some(false)),
+            (
+                "Workspace { grants: [Grant { via: [\"ui\", \"objc\"], allow_ffi: true }] }",
+                Some(true),
+            ),
+            ("Workspace { grants: [Grant { allow_ffi: false }] }", Some(false)),
+            ("<html>", None),
+        ] {
+            assert_eq!(workspace_allows_native(text), says, "{text}");
         }
     }
 
@@ -370,6 +500,7 @@ mod tests {
         app.meta.access = Some(Declared {
             caps: caps.map(|c| c.iter().map(|c| c.to_string()).collect()),
             native,
+            own_packages: false,
             link: "https://github.com/a/b/blob/v0.3.0/package.blood".into(),
         });
         app
@@ -431,6 +562,18 @@ mod tests {
             };
             assert_eq!(state_of(&app, FEATURE, Some(Os::Linux)), state);
         }
+        let mut beside_others = app(Some(few), true, all);
+        beside_others.meta.access.as_mut().unwrap().own_packages = true;
+        let a = of(&beside_others).unwrap();
+        assert_eq!(a.status, Status::Partly);
+        assert!(
+            a.note.contains(
+                "but it has native code, which Blood does not check; it uses other packages of the project, which can \
+                 allow more. "
+            ),
+            "{}",
+            a.note
+        );
         let mut unread = app(None, false, all);
         unread.meta.access = None;
         assert_eq!(of(&unread).unwrap().status, Status::Unknown);

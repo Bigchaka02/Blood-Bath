@@ -346,6 +346,19 @@ fn apps_are_not_taken_from_behind_links() {
     assert_eq!(find_app_bundle(&dir.join("image")), None);
     fs::create_dir_all(dir.join("image/Tool.app")).unwrap();
     assert_eq!(find_app_bundle(&dir.join("image")), Some(dir.join("image/Tool.app")));
+
+    let programs = dir.join("image/Tool.app/Contents/MacOS");
+    fs::create_dir_all(&programs).unwrap();
+    for (name, bytes) in [
+        ("My Tool", &b"\xcf\xfa\xed\xfe"[..]),
+        ("start", b"#!/bin/sh\n"),
+        ("notes.txt", b"text"),
+    ] {
+        fs::write(programs.join(name), bytes).unwrap();
+    }
+    let found = place::bundle_programs(&dir.join("image/Tool.app")).unwrap();
+    let names: Vec<&str> = found.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["My Tool", "start"]);
     fs::remove_dir_all(dir).ok();
 }
 
@@ -366,6 +379,14 @@ fn libraries_are_not_installed() {
 fn updates_compare_versions() {
     let mut a = app(&[]);
     a.meta.latest_version = Some("v2.0.0".into());
+    a.meta.assets = vec![crate::assets::Asset {
+        name: "tool-x86_64-linux.tar.gz".into(),
+        url: "https://example.com/tool-x86_64-linux.tar.gz".into(),
+        size: 1,
+        digest: None,
+    }];
+    let on = |arch| Host::with_managers(Platform { os: Os::Linux, arch }, vec![]);
+    let host = on(Arch::X86_64);
     let index = Index {
         schema: 1,
         generated_at: String::new(),
@@ -391,12 +412,14 @@ fn updates_compare_versions() {
         copies: Default::default(),
         sha256: None,
     };
-    assert_eq!(updates(&index, std::slice::from_ref(&r)).len(), 1);
+    assert_eq!(updates(&index, std::slice::from_ref(&r), &host).len(), 1);
+    let none = updates(&index, std::slice::from_ref(&r), &on(Arch::Aarch64));
+    assert!(none.is_empty(), "the new release has no file for this computer");
     let current = Receipt {
         version: "2.0.0".into(),
         ..r.clone()
     };
-    assert!(updates(&index, &[current]).is_empty());
+    assert!(updates(&index, &[current], &host).is_empty());
     let mut pulled = index.clone();
     pulled.blocked.push(crate::policy::Block {
         app: "tool".into(),
@@ -405,7 +428,7 @@ fn updates_compare_versions() {
         reason: "x".into(),
         date: "2026-12-17".into(),
     });
-    assert!(updates(&pulled, std::slice::from_ref(&r)).is_empty());
+    assert!(updates(&pulled, std::slice::from_ref(&r), &host).is_empty());
 }
 
 #[test]
@@ -446,7 +469,7 @@ fn package_installs_update_through_their_manager() {
         blocked: vec![],
         features: vec![],
     };
-    assert_eq!(updates(&index, std::slice::from_ref(&r)).len(), 1);
+    assert_eq!(updates(&index, std::slice::from_ref(&r), &host).len(), 1);
 
     let p = plan_for(&a, &host, &Config::default(), Some(&r), &[]).unwrap();
     assert_eq!(
@@ -482,7 +505,10 @@ fn package_installs_update_through_their_manager() {
         )
         .is_none()
     );
-    assert!(updates(&index, std::slice::from_ref(&old)).len() == 1, "still offered");
+    assert!(
+        updates(&index, std::slice::from_ref(&old), &host).len() == 1,
+        "still offered"
+    );
 
     // Without the manager it does not fall back to a second copy.
     let gone = Host::with_managers(mac_arm, vec![]);

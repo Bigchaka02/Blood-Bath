@@ -219,29 +219,55 @@ pub(super) fn reconcile(
 /// about GitHub or the build (an exhausted rate limit): the build fails.
 const MAX_FAILED: usize = 10;
 
+/// The alert for all tools in Anomaly's feed at once. No app's id has a capital.
+const FEED: &str = "Anomaly-feed";
+
 /// An application that could not be looked up keeps its previous entry, and
 /// a maintainer is told, so one app cannot stop the index for every other.
+/// `feed` are the looked-up apps from Anomaly's feed: when all of them fail,
+/// that is one failure, of the feed.
 pub(super) fn keep_failed(
     failed: Vec<(String, String)>,
+    feed: &[String],
     before: &BTreeMap<String, App>,
     policy: &Policy,
     alerts: &mut Alerts,
 ) -> Result<Vec<App>, Vec<String>> {
-    if failed.len() > MAX_FAILED {
+    let feed_down = feed.len() > 1 && feed.iter().all(|id| failed.iter().any(|(f, _)| f == id));
+    let as_one = if feed_down { feed.len() - 1 } else { 0 };
+    if failed.len() - as_one > MAX_FAILED {
         return Err(failed.into_iter().map(|(_, why)| why).collect());
     }
     let mut kept = Vec::new();
     for (id, why) in failed {
-        alerts.add(&id, format!("Not updated: {why}"));
+        let of_feed = feed_down && feed.contains(&id);
+        if !of_feed {
+            alerts.add(&id, format!("Not updated: {why}"));
+        } else if !alerts.0.contains_key(FEED) {
+            alerts.add(
+                FEED,
+                format!(
+                    "Not updated: all {} apps from Anomaly's feed, such as {why}",
+                    feed.len()
+                ),
+            );
+            alerts.add(
+                FEED,
+                "BloodBath keeps offering their previous releases until this is resolved.".into(),
+            );
+        }
         match before.get(&id).filter(|prev| !release_blocked(prev, policy)) {
             Some(prev) => {
                 let version = prev.meta.latest_version.as_deref().unwrap_or("its previous entry");
-                alerts.add(
-                    &id,
-                    format!("BloodBath keeps offering {version} until this is resolved."),
-                );
+                if !of_feed {
+                    alerts.add(
+                        &id,
+                        format!("BloodBath keeps offering {version} until this is resolved."),
+                    );
+                }
                 kept.push(prev.clone());
             }
+            None if of_feed => alerts.add(FEED, format!("Left out: {id} has no previous entry to keep.")),
             None => alerts.add(&id, "Left out: there is no previous entry to keep.".into()),
         }
     }
@@ -399,7 +425,7 @@ mod tests {
             ("tool".to_string(), "tool: not mainly Blood".to_string()),
             ("fresh".to_string(), "fresh: repository not found".to_string()),
         ];
-        let kept = keep_failed(failed, &before, &Policy::default(), &mut alerts).unwrap();
+        let kept = keep_failed(failed, &[], &before, &Policy::default(), &mut alerts).unwrap();
         assert_eq!(kept, [prev]);
         let md = alerts.markdown();
         assert!(
@@ -414,7 +440,16 @@ mod tests {
         let many: Vec<_> = (0..=MAX_FAILED)
             .map(|i| (format!("a{i}"), "rate limited".to_string()))
             .collect();
-        assert!(keep_failed(many, &before, &Policy::default(), &mut Alerts::default()).is_err());
+        assert!(keep_failed(many.clone(), &[], &before, &Policy::default(), &mut Alerts::default()).is_err());
+
+        let feed: Vec<String> = many.iter().skip(1).map(|(id, _)| id.clone()).collect();
+        let mut alerts = Alerts::default();
+        keep_failed(many, &feed, &before, &Policy::default(), &mut alerts).unwrap();
+        assert_eq!(
+            alerts.0.keys().collect::<Vec<_>>(),
+            [FEED, "a0"],
+            "one for the whole feed"
+        );
     }
 
     #[test]

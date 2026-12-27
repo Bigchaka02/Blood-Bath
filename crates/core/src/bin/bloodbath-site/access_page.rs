@@ -20,7 +20,7 @@ pub(super) fn access_page(index: &Index) -> String {
         ),
         (
             Status::Partly,
-            "The project sets a limit, but something in the app can go past it: it can start other programs, it has native code such as C, or one of its programs is not Blood’s.",
+            "The project sets a limit, but something in the app can go past it: it can start other programs, it has native code such as C, it uses other packages of the project, which can allow more, or one of its programs is not Blood’s.",
         ),
         (
             Status::Full,
@@ -52,7 +52,6 @@ pub(super) fn access_page(index: &Index) -> String {
 <ul>
 <li>That the app is locked in. The limit is checked when the app is built. It is not a sandbox, and nothing holds the app back while it runs.</li>
 <li>That the app means no harm. An app that may use your files can also delete them.</li>
-<li>What the rest of the project may do. The label is about the package that makes the program; other packages in the same project may allow more.</li>
 </ul>
 <h2>{px_who}Who checked</h2>
 <p>Blood’s compiler checks the limit when a project builds its app. BloodBath has not repeated that check. It reads the project’s <code>package.blood</code> at the release’s tag, and each app’s page links to it. It also looks at the finished programs, to see which of them Blood compiled.</p>
