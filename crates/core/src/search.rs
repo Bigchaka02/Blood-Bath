@@ -4,6 +4,7 @@
 //! A query of several words ("gpu terminal ligatures") ranks apps by how many
 //! of its words they match.
 
+use crate::access;
 use crate::features::{self, Feature, Named, State, Vocabulary, state_of};
 use crate::manifest::{Kind, Relation};
 use crate::platform::Os;
@@ -376,6 +377,7 @@ struct AppWords<'a> {
 impl<'a> AppWords<'a> {
     fn new(incumbents: &Incumbents<'a>, app: &'a App, os: Option<Os>) -> Self {
         let m = &app.manifest;
+        let claims = app.meta.features.iter().filter(|c| c.holds_on(os));
         AppWords {
             description: raw_words(app.description())
                 .chain(raw_words(&m.name))
@@ -404,9 +406,10 @@ impl<'a> AppWords<'a> {
                 .collect(),
             unofficial: app.unofficial().is_some(),
             partial_blood: app.partial_blood(),
-            claims: features::claims(app)
-                .filter(|(c, _)| c.holds_on(os))
-                .map(|(c, state)| (c.feature.as_str(), state))
+            claims: access::state(app)
+                .map(|state| (access::FEATURE, state))
+                .into_iter()
+                .chain(claims.map(|c| (c.feature.as_str(), c.state)))
                 .collect(),
         }
     }
@@ -1646,7 +1649,6 @@ aliases = ["ai"]
             checked: None,
             note: None,
             os: Vec::new(),
-            version: None,
         }
     }
 

@@ -263,7 +263,7 @@ impl BloodBath {
     /// app here is known to have any feature.
     pub(super) fn feature_filters(&self) -> Option<Element<'_, Message>> {
         let mut features = self.menu_features();
-        features.retain(|(f, _)| f.id != proof::FEATURE);
+        features.retain(|(f, _)| f.id != access::FEATURE);
         if features.is_empty() {
             return None;
         }
@@ -285,7 +285,7 @@ impl BloodBath {
         .style(style::filter(false))
         .on_press(Message::ToggleFeatures);
         let mut bar = row![toggle].spacing(8).align_y(Alignment::Center);
-        let picked = self.need.iter().filter(|id| *id != proof::FEATURE);
+        let picked = self.need.iter().filter(|id| *id != access::FEATURE);
         for f in picked.filter_map(|id| self.index.feature(id)) {
             bar = bar.push(
                 button(
@@ -316,15 +316,15 @@ impl BloodBath {
         Some(menu.into())
     }
 
-    /// "Proofs checked", a filter of its own: it keeps only the apps with that
+    /// "Limited access", a filter of its own: it keeps only the apps with that
     /// label, and says how many there are. `None` when no app here has it.
-    pub(super) fn proofs_filter<'a>(&self) -> Option<Element<'a, Message>> {
+    pub(super) fn limited_filter<'a>(&self) -> Option<Element<'a, Message>> {
         let features = self.menu_features();
-        let (_, apps) = features.into_iter().find(|(f, _)| f.id == proof::FEATURE)?;
-        let on = self.need.iter().any(|id| id == proof::FEATURE);
+        let (_, apps) = features.into_iter().find(|(f, _)| f.id == access::FEATURE)?;
+        let on = self.need.iter().any(|id| id == access::FEATURE);
         let filter = button(
             row![
-                text(proof::Status::Checked.label()).size(13),
+                text(access::Status::Limited.label()).size(13),
                 apps.map(|n| {
                     let n = text(n.to_string()).size(12.5);
                     // Faint would not show on the ground of a filter that is on.
@@ -345,8 +345,8 @@ impl BloodBath {
         .padding([0, 12])
         .style(style::filter(on))
         .on_press_maybe(
-            self.can_press(proof::FEATURE)
-                .then(|| Message::Need(proof::FEATURE.into())),
+            self.can_press(access::FEATURE)
+                .then(|| Message::Need(access::FEATURE.into())),
         );
         Some(filter.into())
     }

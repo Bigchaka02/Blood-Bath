@@ -18,7 +18,8 @@ const SETTLE_SECS: u64 = 30 * 60;
 const OVERLAP_SECS: u64 = 2 * SETTLE_SECS;
 
 /// Ids of the applications in `previous`, written at `generated_at`, that have a
-/// release to look up. Without an answer from GitHub there are none: the
+/// release to look up, and of every tool in Anomaly's own feed, which GitHub
+/// knows nothing of. Without an answer from GitHub there are none: the
 /// next build asks again, and the full build does not depend on this.
 pub(super) fn with_new_releases(previous: &[App], generated_at: &str, now: u64) -> BTreeSet<String> {
     find(previous, generated_at, now, github::latest_releases)
@@ -33,11 +34,12 @@ fn find(
     let settled = rfc3339(now.saturating_sub(SETTLE_SECS));
     let written = unix_time(generated_at).and_then(|t| u64::try_from(t).ok()).unwrap_or(0);
     let seen = rfc3339(written.saturating_sub(OVERLAP_SECS));
-    let apps: Vec<(&App, (&str, &str))> = previous
-        .iter()
+    let (own_feed, on_github): (Vec<&App>, Vec<&App>) = previous.iter().partition(|a| a.manifest.anomaly.is_some());
+    let apps: Vec<(&App, (&str, &str))> = on_github
+        .into_iter()
         .filter_map(|a| Some((a, a.manifest.github()?)))
         .collect();
-    let mut found = BTreeSet::new();
+    let mut found: BTreeSet<String> = own_feed.iter().map(|a| a.id().to_string()).collect();
     for batch in apps.chunks(BATCH) {
         let repos: Vec<(&str, &str)> = batch.iter().map(|(_, repo)| *repo).collect();
         let releases = match ask(&repos) {
@@ -60,7 +62,10 @@ fn find(
             }
         }
     }
-    println!("{} applications have a new or changed release", found.len());
+    println!(
+        "{} applications have a new or changed release, or a feed of their own",
+        found.len()
+    );
     found
 }
 

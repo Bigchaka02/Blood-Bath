@@ -3,9 +3,9 @@
 use crate::home::ink;
 use crate::layout::star_count;
 use crate::text::{esc, updated_at};
+use bloodbath_core::access;
 use bloodbath_core::manifest::Relation;
 use bloodbath_core::platform::Os;
-use bloodbath_core::proof;
 use bloodbath_core::registry::{App, Index};
 use bloodbath_core::version;
 use std::fmt::Write;
@@ -126,7 +126,7 @@ pub(super) fn card_replacing(app: &App, old: &[String], direct: bool) -> String 
         .partial_blood_note()
         .map(|note| format!(r#"<span title="{}">Partly Blood</span>"#, esc(&note)))
         .unwrap_or_default();
-    let proof = proof_mark(app);
+    let access = access_mark(app);
     let ver = app
         .meta
         .latest_version
@@ -134,7 +134,7 @@ pub(super) fn card_replacing(app: &App, old: &[String], direct: bool) -> String 
         .map(|v| format!(r#"<span class="ver">{}</span>"#, esc(&card_version(v))))
         .unwrap_or_default();
     format!(
-        r#"<a class="card ink-{ink}" href="/apps/{id}/" data-id="{id}" data-stars="{n}" data-updated="{updated}" data-name="{sort}" data-os="{os}" data-category="{cat}"><span class="card-top">{tile}{notes}</span><span class="what"><strong>{name}</strong><span class="for">{lead}{struck}{old}</s>.</span><span class="about">{about}</span></span><span class="meta">{stars}{part}{proof}{ver}</span></a>
+        r#"<a class="card ink-{ink}" href="/apps/{id}/" data-id="{id}" data-stars="{n}" data-updated="{updated}" data-name="{sort}" data-os="{os}" data-category="{cat}"><span class="card-top">{tile}{notes}</span><span class="what"><strong>{name}</strong><span class="for">{lead}{struck}{old}</s>.</span><span class="about">{about}</span></span><span class="meta">{stars}{part}{access}{ver}</span></a>
 "#,
         ink = ink(app.manifest.category.as_deref().unwrap_or_default()),
         id = esc(app.id()),
@@ -152,27 +152,27 @@ pub(super) fn card_replacing(app: &App, old: &[String], direct: bool) -> String 
     )
 }
 
-/// What is known of the proofs of the offered release, in two words with the
+/// What the offered release may use, in two words with the
 /// whole of it on hover.
-pub(super) fn proof_mark(app: &App) -> String {
-    let Some(proof) = proof::of(app) else {
+pub(super) fn access_mark(app: &App) -> String {
+    let Some(access) = access::of(app) else {
         return String::new();
     };
     format!(
         r#"<span class="state {}" title="{}">{}</span>"#,
-        proof_class(proof.status),
-        esc(&proof.note),
-        esc(&proof.label)
+        access_class(access.status),
+        esc(&access.note),
+        esc(&access.label)
     )
 }
 
-/// The tone of a proof label. A release without proofs is normal for the
+/// The tone of an access label. A release without a limit is normal for the
 /// language today, so it is as quiet as one nobody knows about.
-pub(super) fn proof_class(status: proof::Status) -> &'static str {
+pub(super) fn access_class(status: access::Status) -> &'static str {
     match status {
-        proof::Status::Checked => "yes",
-        proof::Status::Partly => "partly",
-        proof::Status::Skipped | proof::Status::Unknown => "neutral",
+        access::Status::Limited => "yes",
+        access::Status::Partly => "partly",
+        access::Status::Full | access::Status::Unknown => "neutral",
     }
 }
 
@@ -248,7 +248,7 @@ mod tests {
             let html = card_in(category, relation);
             let case = format!("{category:?} {relation:?}: {html}");
             assert!(html.starts_with(&format!(r#"<a class="card ink-{ink}""#)), "{case}");
-            assert!(html.contains(">Proofs unknown</span>"), "{case}");
+            assert!(html.contains(">Access unknown</span>"), "{case}");
             assert!(html.contains(label), "{case}");
         }
     }

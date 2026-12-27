@@ -165,7 +165,7 @@ impl BloodBath {
                     text(app.manifest.name.clone()).size(15).font(style::SEMIBOLD),
                     fit(*rel),
                     self.stars(app),
-                    self.proof(app).map(proof_mark),
+                    self.access(app).map(access_mark),
                 ]
                 .spacing(10)
                 .align_y(Alignment::Center);

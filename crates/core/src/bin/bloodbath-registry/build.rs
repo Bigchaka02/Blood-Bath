@@ -12,7 +12,7 @@ use super::{compiled, review, verified};
 use bloodbath_core::manifest::Manifest;
 use bloodbath_core::policy::{Policy, established, large, now_secs, rfc3339};
 use bloodbath_core::registry::{App, Index, SCHEMA};
-use bloodbath_core::{assets, compat, github, proof, self_update};
+use bloodbath_core::{assets, compat, github, self_update};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -174,12 +174,6 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
     let json = serde_json::to_string(&published).map_err(|e| vec![e.to_string()])?;
     std::fs::write(out, json + "\n").map_err(|e| vec![format!("{}: {e}", out.display())])?;
     println!("wrote {} applications to {}", index.apps.len(), out.display());
-    // For a maintainer to look at when there is time: no issue is opened.
-    let stale = stale_claims(&index.apps);
-    if !stale.is_empty() {
-        print!("Claims about the proofs of an older release:\n{stale}");
-    }
-    write_beside(out, "stale-claims.md", &stale)?;
     let waiting: String = marked.waiting.iter().map(|w| format!("- {w}\n")).collect();
     write_beside(out, "waiting.md", &waiting)?;
     let alerts_file = out.with_file_name("alerts.md");
@@ -254,18 +248,6 @@ fn scanner(publish: bool, vt: Option<review::VirusTotal>) -> Result<Option<revie
     Ok(vt)
 }
 
-/// One line for each app whose claim about its proofs is about another
-/// release than the one offered.
-fn stale_claims(apps: &[App]) -> String {
-    apps.iter()
-        .filter_map(|a| Some((a, proof::stale_claim(a)?)))
-        .map(|(a, then)| {
-            let now = a.meta.latest_version.as_deref().unwrap_or("no release");
-            format!("- {}: looked at for {then}, and {now} is offered\n", a.id())
-        })
-        .collect()
-}
-
 /// The compatibility tests that describe what `app` offers: from `compat`
 /// when the build has the results file, else those it already carries.
 fn tests_of(app: &App, compat: Option<&compat::Results>) -> Vec<compat::Report> {
@@ -302,25 +284,6 @@ mod tests {
             assert_eq!(publish.is_ok(), scanned, "{:?}", publish.err());
         }
         std::fs::remove_file(file).unwrap();
-    }
-
-    #[test]
-    fn stale_proof_claims_are_listed() {
-        use bloodbath_core::features::{Claim, Source, State};
-        let mut a = app("v2", None, None, &[]);
-        assert_eq!(stale_claims(&[a.clone()]), "");
-        a.meta.features.push(Claim {
-            feature: proof::FEATURE.into(),
-            state: State::Yes,
-            source: Source::Extracted,
-            evidence: "https://github.com/a/tool".into(),
-            quote: Some("proved".into()),
-            checked: None,
-            note: None,
-            os: Vec::new(),
-            version: Some("v1".into()),
-        });
-        assert_eq!(stale_claims(&[a]), "- tool: looked at for v1, and v2 is offered\n");
     }
 
     #[test]

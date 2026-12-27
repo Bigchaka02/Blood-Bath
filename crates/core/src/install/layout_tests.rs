@@ -234,8 +234,13 @@ fn files_come_from_the_index_and_never_from_github() {
 fn a_pulled_file_is_refused_by_its_pinned_checksum() {
     let mut a = app(&[]);
     let pin = "a".repeat(64);
-    let route = format!("type = \"zip\"\nurl = \"https://example.com/tool.zip\"\nsha256 = \"{pin}\"");
-    a.manifest.install.insert(Os::Linux, toml::from_str(&route).unwrap());
+    a.meta.latest_version = Some("1.0.0".into());
+    a.meta.assets = vec![Asset {
+        name: "tool-1.0.0-linux-x64-baseline.tar.gz".into(),
+        url: "https://anoma.ly/release/tool/files/a/tool-1.0.0-linux-x64-baseline.tar.gz".into(),
+        size: 1,
+        digest: Some(format!("sha256:{pin}")),
+    }];
     let block = crate::policy::Block {
         app: "tool".into(),
         versions: Vec::new(),

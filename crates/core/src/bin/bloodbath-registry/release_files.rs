@@ -82,10 +82,6 @@ pub(super) fn files(m: &Manifest, release: Option<&github::Release>) -> Result<F
                     ok = true;
                     format!("{target}: {}", mgr.label())
                 }
-                Some((_, Ok(Source::Url(_)))) => {
-                    ok = true;
-                    format!("{target}: fixed URL")
-                }
                 other => {
                     let filter = match other {
                         Some((o, Ok(Source::Release(format)))) => Filter {
@@ -167,11 +163,11 @@ pub(super) fn with_checks(all: &[assets::Asset], names: &[String]) -> Vec<assets
 }
 
 /// The filter `files` and clients use for `os`; `None` when the platform
-/// installs from a package manager or a fixed URL.
+/// installs from a package manager.
 fn release_filter(m: &Manifest, os: Os, allow_deb: bool, allow_rpm: bool) -> Option<Filter<'_>> {
     let o = m.install.get(&os);
     let format = match o.map(|o| o.source()) {
-        Some(Ok(Source::Package(_) | Source::Url(_))) => return None,
+        Some(Ok(Source::Package(_))) => return None,
         Some(Ok(Source::Release(format))) => format,
         _ => None,
     };
@@ -203,7 +199,7 @@ pub(super) fn offered_files(m: &Manifest, assets: &[assets::Asset]) -> Vec<asset
     offered
 }
 
-/// What an application downloads on one system, from the release or a fixed URL.
+/// What an application downloads on one system.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Download {
     pub(super) platform: Platform,
@@ -224,18 +220,6 @@ pub(super) fn downloads(m: &Manifest, assets: &[assets::Asset]) -> Vec<Download>
 
 /// `None` when it installs from a package manager, or nothing fits.
 fn download(m: &Manifest, assets: &[assets::Asset], platform: Platform) -> Option<Download> {
-    if let Some(o) = m.install.get(&platform.os)
-        && let Ok(Source::Url(format)) = o.source()
-    {
-        let url = o.url.clone()?;
-        return Some(Download {
-            platform,
-            name: bloodbath_core::manifest::url_file_name(&url).to_string(),
-            sha256: o.sha256.as_deref().map(str::to_ascii_lowercase),
-            url,
-            format,
-        });
-    }
     // A plain build before a .deb or .rpm.
     let file =
         [(false, false), (true, false), (false, true)]
@@ -372,6 +356,23 @@ mod tests {
         assert!(
             library.is_err_and(|e| e.contains("ambiguous on macOS")),
             "as before for a library"
+        );
+    }
+
+    #[test]
+    fn the_files_in_anomalys_feed_fit_one_system_each() {
+        let names = ["linux-x64-baseline", "linux-arm64", "macos-arm64"].map(|t| format!("bgrep-0.1.9-{t}.tar.gz"));
+        let text = "name = \"bgrep\"\nrepository = \"https://github.com/anomalyco/blood\"\nanomaly = \"bgrep\"\n";
+        let m = Manifest::parse(text, "bgrep").unwrap();
+        let found = files(&m, Some(&release(&names.each_ref().map(String::as_str)))).unwrap();
+        let [x64, arm, mac] = names;
+        assert_eq!(
+            found.lines,
+            [
+                format!("macOS ARM64: {mac}"),
+                format!("Linux x86-64: {x64}"),
+                format!("Linux ARM64: {arm}")
+            ]
         );
     }
 

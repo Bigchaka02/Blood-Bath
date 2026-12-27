@@ -1,16 +1,16 @@
 //! The front page's shelves: the rankings, the swaps and the store window.
 
 use crate::alternatives::replaced_programs;
-use crate::cards::{proof_mark, replaces, tile};
+use crate::cards::{access_mark, replaces, tile};
 use crate::layout::{icon, shelf_head, star_count};
 use crate::static_files::asset;
 use crate::text::{category_name, esc, short_date};
+use bloodbath_core::access;
 use bloodbath_core::manifest::Relation;
-use bloodbath_core::proof;
 use bloodbath_core::registry::{App, FEATURED, Incumbent, Index};
 use std::fmt::Write;
 
-/// The newest releases, those with their proofs checked, and the desktop
+/// The newest releases, those with limited access, and the desktop
 /// apps, as short lists like the app's Discover page. A list of one or two
 /// says less than the catalog below it, so it is left out.
 pub(super) fn ranks(index: &Index) -> String {
@@ -19,7 +19,7 @@ pub(super) fn ranks(index: &Index) -> String {
     let checked: Vec<&App> = recent
         .iter()
         .copied()
-        .filter(|a| proof::of(a).is_some_and(|p| p.status == proof::Status::Checked))
+        .filter(|a| access::of(a).is_some_and(|p| p.status == access::Status::Limited))
         .collect();
     let mut desktop: Vec<&App> = index
         .apps
@@ -36,7 +36,7 @@ pub(super) fn ranks(index: &Index) -> String {
         }
     };
     let lists = [
-        short_list(proof::Status::Checked.label(), &checked, category),
+        short_list(access::Status::Limited.label(), &checked, category),
         short_list("New releases", &recent, released),
         short_list("Desktop apps", &desktop, category),
     ]
@@ -253,8 +253,8 @@ pub(super) fn popular(index: &Index, apps: usize, added: &[(&str, &str)], day: u
         };
         let _ = write!(
             out,
-            r#"<li{class}><a href="/apps/{id}/">{crown}{tile}<strong>{name}</strong><span class="for">{what}</span>{by}{proof}</a></li>"#,
-            proof = proof_mark(app),
+            r#"<li{class}><a href="/apps/{id}/">{crown}{tile}<strong>{name}</strong><span class="for">{what}</span>{by}{access}</a></li>"#,
+            access = access_mark(app),
             id = esc(app.id()),
             tile = tile(app),
             name = esc(&app.manifest.name),

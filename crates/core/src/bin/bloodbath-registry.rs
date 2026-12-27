@@ -44,8 +44,7 @@
 //!
 //!   bloodbath-registry check <registry-dir> [<id>...]
 //!       Everything `validate` does, plus the online checks of `build` for the
-//!       named applications only. Lists claims about proofs that are about
-//!       an older release than the one offered. Writes nothing. Pull requests use it so a
+//!       named applications only. Writes nothing. Pull requests use it so a
 //!       new manifest costs a few API requests instead of a full rebuild.
 //!
 //!   bloodbath-registry partials <base-dir> <registry-dir> [<id>...]

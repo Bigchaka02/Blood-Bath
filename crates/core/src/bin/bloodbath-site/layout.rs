@@ -1,7 +1,7 @@
 //! The page around every page's content, and the parts pages share.
 
+use crate::access_page;
 use crate::bloodbath::{PRIVACY, REPO, SITE, TO_REPO, own_stars};
-use crate::proofs;
 use crate::static_files::asset;
 use crate::text::{esc, stars};
 use bloodbath_core::credits;
@@ -106,8 +106,8 @@ pub(super) fn breadcrumbs(steps: &[(&str, &str)]) -> Value {
 /// Where to read about and add to the project, for the footer.
 fn project_links() -> String {
     format!(
-        r#"<a href="/{}">Proof labels</a><a href="/agents/#mcp">MCP server</a><a href="/agents/#api">API</a><a {TO_REPO} href="{REPO}/tree/main/registry">Registry</a><a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md">Add an app</a>"#,
-        proofs::PATH
+        r#"<a href="/{}">Access labels</a><a href="/agents/#mcp">MCP server</a><a href="/agents/#api">API</a><a {TO_REPO} href="{REPO}/tree/main/registry">Registry</a><a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md">Add an app</a>"#,
+        access_page::PATH
     )
 }
 

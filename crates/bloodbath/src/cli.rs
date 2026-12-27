@@ -1,3 +1,4 @@
+use bloodbath_core::access;
 use bloodbath_core::config::Config;
 use bloodbath_core::features::{CATEGORIES, Feature, Source};
 use bloodbath_core::install::{self, Action, Host, Installed, Plan, Progress};
@@ -5,7 +6,6 @@ use bloodbath_core::manifest::{Kind, Relation};
 use bloodbath_core::paths::Paths;
 use bloodbath_core::pkgmgr::{Manager, Task};
 use bloodbath_core::platform::Os;
-use bloodbath_core::proof;
 use bloodbath_core::receipts::{self, Method};
 use bloodbath_core::registry::{self, Index};
 use bloodbath_core::search::LicenseFamily;
@@ -71,7 +71,7 @@ pub enum Command {
         /// Only apps under this family of license: permissive (MIT, Apache-2.0, BSD...) or copyleft (GPL, AGPL, MPL...).
         #[arg(long, value_parser = parse_license)]
         license: Option<LicenseFamily>,
-        /// Only apps known to have this feature ("proofs checked"). Repeat it or separate with commas.
+        /// Only apps known to have this feature ("limited access"). Repeat it or separate with commas.
         #[arg(long, value_delimiter = ',')]
         need: Vec<String>,
         /// Leave out apps known to have this feature. Apps no claim speaks of stay.
@@ -81,7 +81,7 @@ pub enum Command {
         #[arg(long)]
         include_unknown: bool,
     },
-    /// Show how search reads words as features ("chart tool with proofs checked").
+    /// Show how search reads words as features ("chart tool with limited access").
     Resolve {
         words: Vec<String>,
         /// Print the reading as JSON, for scripts and AI agents.
@@ -836,7 +836,7 @@ pub fn run(cmd: Command) -> Result<()> {
                     tags.push("partly Blood".into());
                 }
                 let receipt = installed.iter().find(|r| r.id == a.id());
-                if let Some((label, _)) = proof::shown(a, ctx.host.platform, receipt) {
+                if let Some((label, _)) = access::shown(a, ctx.host.platform, receipt) {
                     tags.push(label.to_lowercase());
                 }
                 if receipt.is_some() {
@@ -923,12 +923,9 @@ pub fn run(cmd: Command) -> Result<()> {
                 say!("  Built with: {}", kind.label());
             }
             let installed = receipts::load(&ctx.paths, a.id());
-            if let Some((label, proof)) = proof::shown(a, ctx.host.platform, installed.as_ref()) {
-                say!("  {label}: {}", proof.note);
-                if let Some(said) = &proof.quote {
-                    say!("    “{}”", api::clean(said, bloodbath_core::features::TEXT_MAX));
-                }
-                if let Some(page) = &proof.evidence {
+            if let Some((label, access)) = access::shown(a, ctx.host.platform, installed.as_ref()) {
+                say!("  {label}: {}", access.note);
+                if let Some(page) = &access.evidence {
                     say!("    {}", api::clean(page, bloodbath_core::features::URL_MAX));
                 }
             }
@@ -961,7 +958,7 @@ pub fn run(cmd: Command) -> Result<()> {
             match install::plan_for(a, &ctx.host, &ctx.config, installed.as_ref(), &ctx.index.blocked) {
                 Ok(p) => {
                     say!("  {step}    {} ({})", p.summary(), p.verification.label());
-                    let said = proof::of(a).map(|p| p.line());
+                    let said = access::of(a).map(|a| a.line());
                     for n in p.notes.iter().filter(|n| said.as_ref() != Some(n)) {
                         say!("              {n}");
                     }
@@ -1328,8 +1325,8 @@ pub(crate) fn local_detail(ctx: &Ctx, a: &registry::App) -> api::LocalDetail {
     let plan = install::plan_for(a, &ctx.host, &ctx.config, installed.as_ref(), &ctx.index.blocked);
     let mut detail = api::detail(&ctx.index, a);
     // As `info` prints it: about the installed copy, and only where it runs.
-    detail.app.proof =
-        proof::shown(a, ctx.host.platform, installed.as_ref()).map(|(label, proof)| proof::Proof { label, ..proof });
+    detail.app.access = access::shown(a, ctx.host.platform, installed.as_ref())
+        .map(|(label, access)| access::Access { label, ..access });
     api::LocalDetail {
         app: detail,
         this_computer: api::OnThisComputer {
@@ -1344,8 +1341,7 @@ pub(crate) fn local_detail(ctx: &Ctx, a: &registry::App) -> api::LocalDetail {
 /// claim comes from, then the project's words and the page that says so.
 /// Empty when nothing is known.
 fn feature_lines(index: &Index, a: &registry::App) -> Vec<String> {
-    // What it says of the proofs has a line of its own.
-    let mut claims = proof::other_claims(a).peekable();
+    let mut claims = a.meta.features.iter().peekable();
     if claims.peek().is_none() {
         return Vec::new();
     }
@@ -1742,7 +1738,6 @@ pub(crate) mod tests {
                 checked: None,
                 note: None,
                 os: vec![Os::Linux, Os::Macos],
-                version: None,
             },
             Claim {
                 feature: "splits".into(),
@@ -1753,7 +1748,6 @@ pub(crate) mod tests {
                 checked: Some("2026-12-19".into()),
                 note: Some("Only in the terminal.".into()),
                 os: Vec::new(),
-                version: None,
             },
         ];
         index
@@ -1825,7 +1819,6 @@ applies_to = ["terminal"]
             checked: None,
             note: None,
             os: Vec::new(),
-            version: None,
         }
     }
 

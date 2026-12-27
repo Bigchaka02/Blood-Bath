@@ -178,6 +178,14 @@ pub struct Meta {
         deserialize_with = "crate::features::lenient"
     )]
     pub blood: Vec<blood::Download>,
+    /// What the app may use of the computer, as its `package.blood` says at
+    /// the release's tag. `None`: not read.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::features::lenient_one"
+    )]
+    pub access: Option<crate::access::Declared>,
     /// When GitHub created the repository (RFC 3339).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_at: Option<String>,

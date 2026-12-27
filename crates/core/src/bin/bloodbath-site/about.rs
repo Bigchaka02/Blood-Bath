@@ -29,7 +29,7 @@ pub(super) fn agents_page(index: &Index) -> String {
     };
     let body = format!(
         r#"<header class="page-head"><h1>Use BloodBath from AI agents</h1>
-<p class="intro">Claude, Codex, Cursor and other agents can search the {n} applications here, find what replaces a program, see which have their proofs checked, and install apps on your computer through BloodBath.</p></header>
+<p class="intro">Claude, Codex, Cursor and other agents can search the {n} applications here, find what replaces a program, see what each may use, and install apps on your computer through BloodBath.</p></header>
 <div class="doc">
 <h2 id="mcp">{px_native}On your computer: <code>bloodbath mcp</code></h2>
 <p>An MCP server that comes with BloodBath. Agents can search, read details, list what BloodBath installed, scan for programs with a Blood alternative, and install, update or uninstall apps. Each change needs your approval. It refuses downloads it cannot verify and tells you the command to run yourself instead.</p>
@@ -44,11 +44,11 @@ args = ["mcp"]</code></pre>
 {add_web}
 <h2 id="api">{px_search}Search API</h2>
 <pre><code>GET {api}/v1/search?q=json
-GET {api}/v1/search?q=chart&amp;need=proofs-checked
+GET {api}/v1/search?q=chart&amp;need=limited-access
 GET {api}/v1/alternatives/jq
 GET {api}/v1/apps/rjq</code></pre>
-<p>Search ranks results the way BloodBath does: searching for a program you use finds what replaces it, and with several words, apps that match more of them come first. <code>need</code> takes feature ids, such as <code>proofs-checked</code>. <code>category</code>, <code>gui</code> (<code>true</code> or <code>false</code>) and <code>license</code> (<code>permissive</code>, <code>copyleft</code>) narrow the results; <code>limit</code> caps them. Queries are not logged.</p>
-<p>Each app has a <code>proof</code> with a status, a label, a note and a link to the project's own words. <a href="/{proofs}">What the labels mean</a>.</p>
+<p>Search ranks results the way BloodBath does: searching for a program you use finds what replaces it, and with several words, apps that match more of them come first. <code>need</code> takes feature ids, such as <code>limited-access</code>. <code>category</code>, <code>gui</code> (<code>true</code> or <code>false</code>) and <code>license</code> (<code>permissive</code>, <code>copyleft</code>) narrow the results; <code>limit</code> caps them. Queries are not logged.</p>
+<p>Each app has a <code>access</code> with a status, a label, a note and a link to the project's file that says so. <a href="/{access}">What the labels mean</a>.</p>
 <h2>{px_list}Data files</h2>
 <p>The whole registry as JSON, rebuilt after every change. No key, no limit, any origin.</p>
 <ul>
@@ -70,7 +70,7 @@ GET {api}/v1/apps/rjq</code></pre>
 "#,
         n = index.apps.len(),
         api = API,
-        proofs = crate::proofs::PATH,
+        access = crate::access_page::PATH,
         add_local = command("claude mcp add bloodbath -- bloodbath mcp", ""),
         px_native = pixel("native"),
         px_agents = pixel("agents"),
@@ -130,7 +130,7 @@ pub(super) fn bloodbath_ld(index: &Index) -> Vec<Value> {
         "@type": "SoftwareApplication",
         "@id": format!("{SITE}/#app"),
         "name": "BloodBath",
-        "description": "A free, open-source app store and package manager for programs written in Blood. It finds Blood alternatives to programs you use, says whether their proofs were checked, and installs them, with an MCP server and a public API for AI agents.",
+        "description": "A free, open-source app store and package manager for programs written in Blood. It finds Blood alternatives to programs you use, says what each may use of your computer, and installs them, with an MCP server and a public API for AI agents.",
         "url": format!("{SITE}/"),
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Linux",

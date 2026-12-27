@@ -4,11 +4,12 @@
 use super::compiled;
 use super::icon;
 use super::release_files::{Files, files};
-use super::validate::{Claims, features, select, validate, without_blocked};
+use super::validate::{select, validate, without_blocked};
+use bloodbath_core::access::Declared;
 use bloodbath_core::manifest::{Kind, Manifest, is_valid_icon};
 use bloodbath_core::policy::{Policy, established, large, now_secs};
 use bloodbath_core::registry::{App, Meta};
-use bloodbath_core::{funding, github, net, parallel, proof, version, virustotal};
+use bloodbath_core::{anomaly, funding, github, net, parallel, version, virustotal};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -50,14 +51,25 @@ pub(super) fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, S
     let settled = established(info.stargazers_count, info.created_at.as_deref(), now_secs());
     let large_repo = large(info.stargazers_count, info.created_at.as_deref(), now_secs());
     report.push(if settled { "established" } else { "new project" }.into());
-    let latest = github::latest_release(owner, repo).map_err(at)?;
-    let recent = || github::recent_releases(owner, repo).map_err(at);
+    let latest = match &m.anomaly {
+        Some(tool) => Some(anomaly::latest_release(tool).map_err(at)?),
+        None => github::latest_release(owner, repo).map_err(at)?,
+    };
+    let recent = || match m.anomaly {
+        // The feed names one release only.
+        Some(_) => Ok(Vec::new()),
+        None => github::recent_releases(owner, repo).map_err(at),
+    };
     let picked = pick_release(&m.id, latest, recent, policy, &mut report)?;
     if picked.all_blocked {
         println!("{}: left out: every recent release is blocked", m.id);
         return Ok(None);
     }
     let release = picked.release;
+    let access = match &release {
+        Some(r) => access(&m, owner, repo, &r.tag_name, &mut report)?,
+        None => None,
+    };
     let default_branch = info.default_branch.clone();
     let release_by_actions: Vec<String> = release
         .iter()
@@ -108,6 +120,7 @@ pub(super) fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, S
             unofficial: m.unofficial.clone(),
             keywords: m.keywords.clone(),
             blood: Vec::new(),
+            access,
             repo_id: (info.id != 0).then_some(info.id),
             owner_id: Some(info.owner.id),
             created_at: info.created_at,
@@ -128,6 +141,30 @@ pub(super) fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, S
         by_actions: release_by_actions,
         default_branch,
     }))
+}
+
+/// What the app's `package.blood` says at `tag`. `None` when there is no
+/// answer, which is not an error: the label is then "Access unknown".
+fn access(
+    m: &Manifest,
+    owner: &str,
+    repo: &str,
+    tag: &str,
+    report: &mut Vec<String>,
+) -> Result<Option<Declared>, String> {
+    // Anomaly's feed does not say which source a release was built from.
+    if m.kind != Kind::Application || m.anomaly.is_some() {
+        return Ok(None);
+    }
+    let path = m.package.as_deref().unwrap_or("package.blood");
+    let text = github::raw_file(owner, repo, tag, path).map_err(|e| format!("{}: {e}", m.id))?;
+    let found = text.is_some();
+    let declared = text.and_then(|t| Declared::read(&t, github::file_page(owner, repo, tag, path)));
+    if declared.is_none() && (found || m.package.is_some()) {
+        let why = if found { "not understood" } else { "not there" };
+        report.push(format!("access unknown: {path} at {tag} is {why}"));
+    }
+    Ok(declared)
 }
 
 /// The sha256 of each file of `release` that a GitHub Actions bot uploaded.
@@ -213,19 +250,17 @@ fn pick_release(
     }
 }
 
-/// The manifests named by `ids`, how many there are in all, the claims of
-/// every app and the policy, all of them valid.
-fn chosen(dir: &Path, ids: &[&str]) -> Result<(Vec<Manifest>, usize, Claims, Policy), Vec<String>> {
-    let (manifests, incumbents, policy) = validate(dir)?;
-    // Against every manifest: the apps not named have claims too.
-    let (_, claims) = features(dir, &manifests, &incumbents)?;
+/// The manifests named by `ids`, how many there are in all and the policy,
+/// all of them valid.
+fn chosen(dir: &Path, ids: &[&str]) -> Result<(Vec<Manifest>, usize, Policy), Vec<String>> {
+    let (manifests, _, policy) = validate(dir)?;
     let total = manifests.len();
     let named = without_blocked(select(manifests, ids)?, &policy);
-    Ok((named, total, claims, policy))
+    Ok((named, total, policy))
 }
 
 pub(super) fn check(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
-    let (chosen, total, mut claims, policy) = chosen(dir, ids)?;
+    let (chosen, total, policy) = chosen(dir, ids)?;
     if chosen.is_empty() {
         println!("{total} manifests are valid; none to resolve.");
         return Ok(());
@@ -238,17 +273,6 @@ pub(super) fn check(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
         &mut compiled::get,
         None,
     );
-    for mut r in resolved.iter().map(|r| r.app.clone()) {
-        r.meta.features = claims.remove(r.id()).unwrap_or_default();
-        if let Some(then) = proof::stale_claim(&r) {
-            println!(
-                "warning: {}: `{}` is about {then}, and {} is offered: look at how that one was built",
-                r.id(),
-                proof::FEATURE,
-                r.meta.latest_version.as_deref().unwrap_or("no release")
-            );
-        }
-    }
     for r in &resolved {
         for w in &r.warn {
             println!("warning: {}: {w}", r.app.manifest.id);
@@ -378,6 +402,27 @@ mod tests {
     }
 
     #[test]
+    fn only_tools_in_anomalys_feed_share_a_repository() {
+        let blood = "anomalyco/blood";
+        let dir = registry("feed", &[("bfd", blood), ("bgrep", blood), ("bother", blood)]);
+        let feed = |id: &str| {
+            let path = dir.join(format!("apps/{id}.toml"));
+            let text = std::fs::read_to_string(&path).unwrap();
+            std::fs::write(path, format!("{text}anomaly = \"{id}\"\n")).unwrap();
+        };
+        feed("bfd");
+        feed("bgrep");
+        assert_eq!(
+            check(&dir, &["none"]).unwrap_err(),
+            ["`bother` and `bgrep` list the same repository"]
+        );
+        feed("bother");
+        let valid = check(&dir, &[]);
+        std::fs::remove_dir_all(dir).unwrap();
+        assert_eq!(valid, Ok(()));
+    }
+
+    #[test]
     fn check_without_ids_needs_no_network() {
         let dir = registry("offline", &[("one", "a/one")]);
         let result = check(&dir, &[]);
@@ -391,17 +436,16 @@ mod tests {
         std::fs::create_dir(dir.join("claims")).unwrap();
         std::fs::write(
             dir.join("features.toml"),
-            "[[feature]]\nid = \"proofs-checked\"\nname = \"Proofs checked\"\ndescription = \"x\"\n",
+            "[[feature]]\nid = \"splits\"\nname = \"Split panes\"\ndescription = \"x\"\n",
         )
         .unwrap();
-        let claim = "[proofs-checked]\nversion = \"v1\"\nstate = \"yes\"\nsource = \"extracted\"\n\
-                     evidence = \"https://github.com/a/two/blob/main/README.md\"\nquote = \"proved\"\n";
+        let claim = "[splits]\nstate = \"yes\"\nsource = \"extracted\"\n\
+                     evidence = \"https://github.com/a/two/blob/main/README.md\"\nquote = \"splits\"\n";
         std::fs::write(dir.join("claims/two.toml"), claim).unwrap();
         let found = chosen(&dir, &["one"]);
         std::fs::remove_dir_all(dir).unwrap();
-        let (named, total, claims, _) = found.unwrap();
+        let (named, total, _) = found.unwrap();
         assert_eq!((crate::test_support::ids(&named), total), (vec!["one"], 2));
-        assert_eq!(claims["two"].len(), 1);
     }
 
     #[test]

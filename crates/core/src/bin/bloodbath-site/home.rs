@@ -1,19 +1,19 @@
 //! The front page: the hero, the search and the catalog.
 
 use crate::about::{bloodbath_ld, person_ld};
+use crate::access_page;
 use crate::bloodbath::{REPO, SAFETY, SITE, TO_REPO, own_stars};
 use crate::cards::card;
 use crate::get_page::install_cta;
 use crate::layout::{features, icon, json_ld, layout};
 use crate::people::{contributed, own_contributed};
-use crate::proofs;
 use crate::shelves::{popular, ranks, swaps, today};
 use crate::static_files::asset;
 use crate::text::{category_name, chip_count, esc, stars};
+use bloodbath_core::access::{self, Status};
 use bloodbath_core::api;
 use bloodbath_core::credits::PEOPLE;
 use bloodbath_core::features::{Claim, Feature};
-use bloodbath_core::proof::{self, Status};
 use bloodbath_core::registry::{App, Index};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -75,6 +75,10 @@ fn search_data(index: &Index) -> String {
                     "new_project": a.meta.new_project,
                 },
             });
+            if let Some(d) = &a.meta.access {
+                // The link is required but not read.
+                app["meta"]["access"] = json!({ "caps": d.caps, "native": d.native, "link": "" });
+            }
             if !a.meta.features.is_empty() {
                 app["meta"]["features"] = a.meta.features.iter().map(search_claim).collect();
             }
@@ -118,29 +122,31 @@ fn search_claim(c: &Claim) -> Value {
     if !c.os.is_empty() {
         claim["os"] = json!(c.os);
     }
-    if let Some(v) = &c.version {
-        claim["version"] = json!(v);
-    }
     claim
 }
 
-/// How many apps have the label "Proofs checked".
-fn checked(index: &Index) -> usize {
-    let known = index.apps.iter().filter_map(proof::of);
-    known.filter(|p| p.status == Status::Checked).count()
+/// How many apps have the label "Limited access".
+fn limited(index: &Index) -> usize {
+    let known = index.apps.iter().filter_map(access::of);
+    known.filter(|p| p.status == Status::Limited).count()
 }
 
-/// The catalog in numbers: apps, those with their proofs checked, and the
+/// The catalog in numbers: apps, those with limited access, and the
 /// star count once it is known.
 fn stats(index: &Index) -> String {
+    let limited = match limited(index) {
+        0 => String::new(),
+        n => format!(
+            r#"<a class="stat" href="/{path}"><span class="big">{n}</span><span>with limited access, as the projects say. <span class="add">What that means →</span></span></a>
+"#,
+            path = access_page::PATH,
+        ),
+    };
     let mut out = format!(
         r##"<section class="stats shelf wrap" aria-label="The catalog in numbers"><div class="stat-row">
 <a class="stat" href="#apps"><span class="big">{apps}</span><span>Blood apps you can install</span></a>
-<a class="stat" href="/{path}"><span class="big">{checked}</span><span>with their proofs checked, as the projects say. <span class="add">What that means →</span></span></a>
-"##,
+{limited}"##,
         apps = index.apps.len(),
-        path = proofs::PATH,
-        checked = checked(index),
     );
     if let Some(n) = own_stars() {
         let _ = writeln!(
@@ -168,8 +174,8 @@ fn why_bloodbath() -> String {
             ),
             (
                 "verified",
-                "Says what was proved",
-                r#"Blood can prove that a program never corrupts its memory. Each app says whether its project had that checked. <a href="/proofs/">What the labels mean</a>."#
+                "Says what an app may use",
+                r#"A Blood project can limit what its app uses, such as files or the network, and the compiler checks it. Each app says what its project declares. <a href="/access/">What the labels mean</a>."#
             ),
             (
                 "transfuse",
@@ -218,7 +224,7 @@ pub(super) fn home(index: &Index) -> String {
     let n = apps.len();
     let cats = categories(index);
     let (features, picked) = feature_menu(index).unwrap_or_default();
-    let proofs_chip = proofs_chip(index);
+    let limited_chip = limited_chip(index);
     let starred = index.apps.iter().any(|a| a.star_count().is_some());
     let mut body = format!(
         r##"<section class="hero" aria-labelledby="hero-title">
@@ -271,11 +277,11 @@ pub(super) fn home(index: &Index) -> String {
             chip_count(*count)
         );
     }
-    let filters = !picked.is_empty() || !proofs_chip.is_empty();
+    let filters = !picked.is_empty() || !limited_chip.is_empty();
     let unknown = if filters { UNKNOWN_LINE } else { "" };
     let _ = write!(
         body,
-        r#"{proofs_chip}</div>
+        r#"{limited_chip}</div>
 {picked}</div>
 <p id="count" class="shown" aria-live="polite">{n} applications</p>
 {unknown}<div class="grid" id="grid">
@@ -307,7 +313,7 @@ pub(super) fn home(index: &Index) -> String {
     body.push_str(&json_ld(graph));
     layout(
         "BloodBath: find and install Blood alternatives to the apps you use",
-        "Free, open-source app store for apps written in Blood. Find Blood alternatives to jq, gzip or Hugo, see whose proofs were checked, and install them.",
+        "Free, open-source app store for apps written in Blood. Find Blood alternatives to jq, gzip or Hugo, see what each may use, and install them.",
         "",
         &body,
     )
@@ -319,16 +325,16 @@ pub(super) fn home(index: &Index) -> String {
 const UNKNOWN_LINE: &str = r#"<p id="unknown" class="unknown sr" aria-live="polite"><span></span> <button type="button" hidden>Show them too</button></p>
 "#;
 
-/// "Proofs checked" beside the categories: narrows the catalog to the apps
+/// "Limited access" beside the categories: narrows the catalog to the apps
 /// with that label. Like the Features menu it needs the search, so
 /// crates/site-web shows it once that has loaded. Empty when no app has it.
-fn proofs_chip(index: &Index) -> String {
-    match checked(index) {
+fn limited_chip(index: &Index) -> String {
+    match limited(index) {
         0 => String::new(),
         n => format!(
-            r#"<button type="button" id="proofs" class="proofs" data-feature="{}" aria-pressed="false" hidden><strong>{}</strong>{}</button>"#,
-            proof::FEATURE,
-            Status::Checked.label(),
+            r#"<button type="button" id="limited" class="limited" data-feature="{}" aria-pressed="false" hidden><strong>{}</strong>{}</button>"#,
+            access::FEATURE,
+            Status::Limited.label(),
             chip_count(n)
         ),
     }
@@ -339,11 +345,11 @@ fn proofs_chip(index: &Index) -> String {
 /// known to have, most known first, to narrow the catalog to apps known to
 /// have every one picked. That needs the search, so crates/site-web shows the
 /// menu once it has loaded, with the features the category picked offers and
-/// how many apps have each. The proofs have a button of their own. `None` when
+/// how many apps have each. Limited access has a button of its own. `None` when
 /// no app is known to have a feature.
 fn feature_menu(index: &Index) -> Option<(String, String)> {
     let mut features = api::offered_features(index, None, None);
-    features.retain(|f| f.id != proof::FEATURE);
+    features.retain(|f| f.id != access::FEATURE);
     if features.is_empty() {
         return None;
     }
@@ -656,10 +662,10 @@ mod tests {
         ] {
             assert!(!shown.contains(gone), "{gone}");
         }
-        let chip = proofs_chip(&index);
-        assert!(chip.contains(&chip_count(checked(&index))), "{chip}");
+        let chip = limited_chip(&index);
+        assert!(chip.contains(&chip_count(limited(&index))), "{chip}");
         assert!(html.contains(&chip));
-        assert_eq!(feature_menu(&index), None, "the proofs have a button of their own");
+        assert_eq!(feature_menu(&index), None, "limited access has a button of its own");
     }
 
     #[test]

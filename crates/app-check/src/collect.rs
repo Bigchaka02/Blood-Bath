@@ -66,7 +66,7 @@ pub const SOURCE: [&str; 8] = ["blood", "rs", "c", "m", "h", "cc", "cpp", "py"];
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Priority {
     /// Runs at build or install time, or says how releases are built. The
-    /// README too, for what it claims about the app and its proofs.
+    /// README too, for what it claims about the app.
     Build,
     /// A procedural macro: runs inside the compiler.
     Macro,
@@ -441,7 +441,7 @@ mod tests {
             ]
         );
         assert_eq!(c.compiled, ["dist/app (Linux)"]);
-        let flags = crate::flags::check(&root, false);
+        let flags = crate::flags::check(&root);
         assert_eq!(flags.outcome, crate::Outcome::Human);
         assert!(
             flags.detail.contains("`dist/app (Linux)`: a compiled file"),

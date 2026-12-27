@@ -27,7 +27,6 @@ use bloodbath_core::blood::Program;
 use bloodbath_core::compat::{self, Exit, Outcome, Report, Results};
 use bloodbath_core::config::Config;
 use bloodbath_core::install::{self, Action, Host, Plan};
-use bloodbath_core::manifest::Source;
 use bloodbath_core::paths::Paths;
 use bloodbath_core::platform::{Os, Platform};
 use bloodbath_core::policy::{now_secs, rfc3339};
@@ -91,12 +90,7 @@ fn write_results(path: &Path, results: &Results) -> Result {
 /// GitHub request. Package managers and system installers are left to their
 /// own checks.
 fn testable_plan(index: &Index, app: &App, platform: Platform) -> Option<Plan> {
-    let fixed_url = app
-        .manifest
-        .install
-        .get(&platform.os)
-        .is_some_and(|o| matches!(o.source(), Ok(Source::Url(_))));
-    if !app.supports(platform.os) || app.meta.assets.is_empty() && !fixed_url {
+    if !app.supports(platform.os) || app.meta.assets.is_empty() {
         return None;
     }
     let host = Host::with_managers(platform, Vec::new());

@@ -4,12 +4,12 @@
 //! index ([`SCHEMA`]), so the index can change without breaking callers.
 //! Fields are only added within a schema version, never renamed or removed.
 
+use crate::access::{self, Access};
 use crate::compat::Outcome;
 use crate::features::{self, Claim, Feature, Source, State, claims, state_of};
 use crate::install::{self, Plan};
 use crate::manifest::{Kind, Relation};
 use crate::platform::{Arch, Os};
-use crate::proof::{self, Proof};
 use crate::receipts::{Receipt, Verification};
 use crate::registry::{App, Incumbent, Index};
 use crate::search::{Found, Hit, Query};
@@ -38,10 +38,10 @@ pub struct AppRecord {
     /// Whether Blood compiled its programs, read from the files it offers:
     /// `all`, or `partly` (some programs are not Blood's). Null: not looked up.
     pub blood: Option<crate::blood::Kind>,
-    /// Whether the offered release was built with its proofs checked, as far
-    /// as the project says. BloodBath does not check proofs itself. Null for
-    /// anything but an application.
-    pub proof: Option<Proof>,
+    /// What the offered release may use of the computer, as the project's
+    /// `package.blood` declares it. BloodBath has not repeated the compiler's
+    /// check, and it is not a sandbox. Null for anything but an application.
+    pub access: Option<Access>,
     /// The service this is an unofficial client for.
     pub unofficial: Option<String>,
     /// Under 1,000 stars, and under 100 or under six months old: BloodBath does not check
@@ -380,7 +380,7 @@ pub fn record(index: &Index, app: &App) -> AppRecord {
             .clone()
             .filter(|l| !l.is_empty() && !["NOASSERTION", "Other"].contains(&l.as_str())),
         blood: app.blood(),
-        proof: proof::of(app),
+        access: access::of(app),
         unofficial: app.unofficial().map(|u| clean(u, 64)),
         new_project: app.new_project(),
         verified_build: meta.verified_build,
@@ -392,11 +392,11 @@ pub fn record(index: &Index, app: &App) -> AppRecord {
         install: format!("bloodbath install {}", m.id),
         keywords: meta.keywords.iter().map(|k| clean(k, 64)).collect(),
         features: claims(app)
-            .map(|(c, state)| HasFeature {
+            .map(|c| HasFeature {
                 id: c.feature.clone(),
                 name: clean(index.feature_name(&c.feature), 64),
-                state,
-                os: c.on(),
+                state: c.state,
+                os: c.os.clone(),
             })
             .collect(),
     }
@@ -422,7 +422,7 @@ pub fn features_for(index: &Index, category: Option<&str>) -> Vec<FeatureRecord>
             apps: index
                 .apps
                 .iter()
-                .filter(|a| claims(a).any(|(c, state)| c.feature == f.id && features::meets(&f.id, state)))
+                .filter(|a| claims(a).any(|c| c.feature == f.id && features::meets(&f.id, c.state)))
                 .count(),
         })
         .collect()
@@ -462,9 +462,7 @@ fn offered_among(index: &Index, category: Option<&str>, apps: &[&App], os: Optio
         .map(|mut f| {
             f.apps = apps
                 .iter()
-                .filter(|a| {
-                    claims(a).any(|(c, state)| c.feature == f.id && features::meets(&f.id, state) && c.holds_on(os))
-                })
+                .filter(|a| state_of(a, &f.id, os).is_some_and(|state| features::meets(&f.id, state)))
                 .count();
             f
         })
@@ -508,7 +506,7 @@ pub fn detail(index: &Index, app: &App) -> AppDetail {
                 detail: r.detail.clone(),
             })
             .collect(),
-        feature_evidence: claims(app).map(|(c, _)| evidence(c)).collect(),
+        feature_evidence: claims(app).map(|c| evidence(&c)).collect(),
     }
 }
 
@@ -618,7 +616,7 @@ pub fn compare(index: &Index, apps: &[&App], features: &[&Feature]) -> Compariso
         [] => index
             .features
             .iter()
-            .filter(|f| apps.iter().any(|a| claims(a).any(|(c, _)| c.feature == f.id)))
+            .filter(|f| apps.iter().any(|a| claims(a).any(|c| c.feature == f.id)))
             .collect(),
         some => some.to_vec(),
     };
@@ -639,12 +637,12 @@ pub fn compare(index: &Index, apps: &[&App], features: &[&Feature]) -> Compariso
                 cells: apps
                     .iter()
                     .map(|a| {
-                        let claim = claims(a).find(|(c, _)| c.feature == f.id);
+                        let claim = claims(a).find(|c| c.feature == f.id);
                         Cell {
                             app: a.id().to_string(),
-                            state: claim.map(|(_, state)| state),
-                            os: claim.map(|(c, _)| c.on()).unwrap_or_default(),
-                            evidence: claim.map(|(c, _)| evidence(c)),
+                            state: claim.as_ref().map(|c| c.state),
+                            os: claim.as_ref().map(|c| c.os.clone()).unwrap_or_default(),
+                            evidence: claim.map(|c| evidence(&c)),
                         }
                     })
                     .collect(),

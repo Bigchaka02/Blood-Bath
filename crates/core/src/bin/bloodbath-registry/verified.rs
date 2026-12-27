@@ -9,7 +9,6 @@
 use super::release_files::offered_files;
 use super::resolve::Resolved;
 use bloodbath_core::github;
-use bloodbath_core::manifest::Source;
 use bloodbath_core::registry::App;
 use bloodbath_core::virustotal;
 use std::collections::BTreeMap;
@@ -75,12 +74,8 @@ pub fn same_files(a: &App, b: &App) -> bool {
 
 fn look_up(r: &Resolved, proof: &mut dyn Proof, budget: &mut u32) -> Option<bool> {
     let app = &r.app;
-    let from_elsewhere = app
-        .manifest
-        .install
-        .values()
-        .any(|ov| matches!(ov.source(), Ok(Source::Url(_))));
-    if from_elsewhere {
+    // GitHub knows nothing of the files in Anomaly's own feed.
+    if app.manifest.anomaly.is_some() {
         return Some(false);
     }
     let files = downloads(app);

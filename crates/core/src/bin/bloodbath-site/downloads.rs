@@ -31,7 +31,6 @@ pub(super) fn download(app: &App, platform: Platform) -> Option<String> {
                 format,
                 ..Filter::default()
             }),
-            Source::Url(_) => o.url.clone(),
             Source::Package(_) => None,
         };
     }
@@ -156,9 +155,8 @@ fn route(index: &Index, app: &App, host: &Host) -> Route {
             Route::Packages(only)
         };
     }
-    let fixed_url = matches!(source, Some(Source::Url(_)));
     // Without release data the planner would ask GitHub, which a build of the site never does.
-    let known = fixed_url || (app.meta.latest_version.is_some() && !app.meta.assets.is_empty());
+    let known = app.meta.latest_version.is_some() && !app.meta.assets.is_empty();
     let direct = Config {
         use_package_managers: false,
         install_with: None,

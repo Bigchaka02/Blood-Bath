@@ -56,6 +56,14 @@ pub struct Manifest {
     /// Package names in package managers, by manager key (`homebrew`, `apt`, ...).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub packages: BTreeMap<String, String>,
+    /// The `package.blood` of the package that makes the program, when it is
+    /// not the one at the top of the repository.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub package: Option<String>,
+    /// The name of this tool in Anomaly's release feed ([`crate::anomaly`]),
+    /// which is read in place of GitHub's releases.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anomaly: Option<String>,
     /// Platform-specific overrides, keyed by `windows`, `macos`, `linux`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub install: BTreeMap<Os, InstallOverride>,
@@ -199,21 +207,16 @@ impl Alternative {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct InstallOverride {
-    /// `github-release`, `url`, a format (`zip`, `msi`, `appimage`, ...)
+    /// `github-release`, a format (`zip`, `msi`, `appimage`, ...)
     /// or a package manager (`homebrew`, `winget`, `flatpak`, ...).
     #[serde(rename = "type")]
     pub kind: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asset_pattern: Option<String>,
     /// Architectures the pattern's assets are built for, when their names
     /// do not say (`["x86_64"]`). Empty: any.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub arches: Vec<Arch>,
-    /// Pins the SHA-256 of a `url` download.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sha256: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub package: Option<String>,
 }
@@ -222,7 +225,6 @@ pub struct InstallOverride {
 pub enum Source {
     /// Pick an asset from the latest GitHub release, optionally of one format.
     Release(Option<Format>),
-    Url(Format),
     Package(Manager),
 }
 
@@ -232,26 +234,11 @@ impl InstallOverride {
         if let Some(m) = Manager::from_key(&kind) {
             return Ok(Source::Package(m));
         }
-        let format = match kind.as_str() {
-            "github-release" | "url" => None,
+        Ok(Source::Release(match kind.as_str() {
+            "github-release" => None,
             other => Some(Format::from_key(other).ok_or_else(|| format!("unknown install type `{other}`"))?),
-        };
-        match &self.url {
-            Some(url) => {
-                let f = format
-                    .or_else(|| Format::detect(url_file_name(url)))
-                    .ok_or_else(|| "cannot tell the file format of `url`; set `type`".to_string())?;
-                Ok(Source::Url(f))
-            }
-            None if kind == "url" => Err("type `url` needs a `url`".into()),
-            None => Ok(Source::Release(format)),
-        }
+        }))
     }
-}
-
-pub fn url_file_name(url: &str) -> &str {
-    let path = url.split(['?', '#']).next().unwrap_or(url);
-    path.rsplit('/').next().unwrap_or(path)
 }
 
 /// Control characters, and the marks that reorder or hide text (bidi
@@ -305,8 +292,13 @@ pub fn github_repo(url: &str) -> Option<(&str, &str)> {
     (ok(owner) && ok(repo)).then_some((owner, repo))
 }
 
-fn is_hex64(s: &str) -> bool {
-    s.len() == 64 && s.chars().all(|c| c.is_ascii_hexdigit())
+/// `apps/vein/package.blood`: a path in the repository.
+fn is_package_file(path: &str) -> bool {
+    path.len() <= 200
+        && path.rsplit('/').next() == Some("package.blood")
+        && path.split('/').all(|part| {
+            !part.trim_matches('.').is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+        })
 }
 
 fn built_by_rustc(manager: &str) -> String {
@@ -438,6 +430,24 @@ impl Manifest {
                 ));
             }
         }
+        if let Some(path) = &self.package
+            && !is_package_file(path)
+        {
+            p.push(format!(
+                "`package` must be the path of a package.blood in the repository: `{path}`"
+            ));
+        }
+        if let Some(tool) = &self.anomaly {
+            if !is_valid_id(tool) {
+                p.push(format!("`anomaly` must be a tool's name in Anomaly's feed: `{tool}`"));
+            }
+            if self.github().is_none_or(|(owner, _)| owner != "anomalyco") {
+                p.push("`anomaly` is for tools in Anomaly's own repositories".into());
+            }
+            if self.package.is_some() {
+                p.push("leave `package` out: Anomaly's feed does not say which source a release was built from".into());
+            }
+        }
         for (os, o) in &self.install {
             let at = format!("[install.{}]", os.key());
             match o.source() {
@@ -448,24 +458,6 @@ impl Manifest {
                     _ => p.push(format!("{at}: package installs need a valid `package`")),
                 },
                 Ok(_) => {}
-            }
-            if let Some(url) = &o.url
-                && (!url.starts_with("https://") || url.contains(char::is_whitespace))
-            {
-                p.push(format!("{at}: `url` must be an https:// URL"));
-            }
-            if let Some(h) = &o.sha256
-                && !is_hex64(h)
-            {
-                p.push(format!("{at}: `sha256` must be 64 hex characters"));
-            }
-            if o.url.is_some() && o.sha256.is_none() && self.kind == Kind::Application {
-                p.push(format!(
-                    "{at}: `url` needs the `sha256` of the file: without it, another file could take its place unseen"
-                ));
-            }
-            if o.url.is_some() && o.asset_pattern.is_some() {
-                p.push(format!("{at}: use either `url` or `asset_pattern`, not both"));
             }
         }
         p
@@ -533,6 +525,31 @@ category = "terminal"
         assert!(Manifest::parse(&text(&thirteen), "x").is_err());
         let json = serde_json::to_value(&m).unwrap();
         assert!(json.get("keywords").is_none(), "{json}");
+    }
+
+    #[test]
+    fn a_package_file_and_a_feed_are_named_plainly() {
+        let parse = |repository: &str, field: &str| {
+            let text = format!("name = \"x\"\nrepository = \"https://github.com/{repository}\"\n{field}\n");
+            Manifest::parse(&text, "x").is_ok()
+        };
+        assert!(parse("a/x", "package = \"apps/vein/package.blood\"") && parse("a/x", "package = \"package.blood\""));
+        for bad in [
+            "../package.blood",
+            "/package.blood",
+            "a//package.blood",
+            "a/lib.blood",
+            "a?b/package.blood",
+        ] {
+            assert!(!parse("a/x", &format!("package = \"{bad}\"")), "{bad}");
+        }
+        assert!(parse("anomalyco/blood", "anomaly = \"bgrep\""));
+        assert!(!parse("a/x", "anomaly = \"bgrep\""), "someone else's repository");
+        assert!(!parse("anomalyco/blood", "anomaly = \"../bgrep\""));
+        assert!(!parse(
+            "anomalyco/blood",
+            "anomaly = \"bgrep\"\npackage = \"package.blood\""
+        ));
     }
 
     #[test]
@@ -629,8 +646,6 @@ alternatives_to = [{ name = "git", relation = "partial", notes = "Different mode
 
 [install.windows]
 type = "exe"
-url = "https://example.com/download/windows.exe"
-sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 [install.macos]
 type = "github-release"
@@ -643,7 +658,10 @@ asset_pattern = "*.AppImage"
             "example-app",
         )
         .unwrap();
-        assert_eq!(m.install[&Os::Windows].source(), Ok(Source::Url(Format::Installer)));
+        assert_eq!(
+            m.install[&Os::Windows].source(),
+            Ok(Source::Release(Some(Format::Installer)))
+        );
         assert_eq!(m.install[&Os::Macos].source(), Ok(Source::Release(None)));
         assert_eq!(
             m.install[&Os::Linux].source(),
@@ -697,15 +715,13 @@ binaries = ["../evil"]
 [packages]
 homebrew = "--force; rm -rf /"
 [install.linux]
-type = "url"
-url = "http://insecure.example/x.tar.gz"
+type = "curl"
 "#;
         let err = Manifest::parse(bad, "x").unwrap_err();
         assert!(err.contains("repository"));
         assert!(err.contains("binary"));
         assert!(err.contains("package name"));
-        assert!(err.contains("https"));
-        assert!(err.contains("`url` needs the `sha256`"));
+        assert!(err.contains("unknown install type"));
     }
 
     #[test]

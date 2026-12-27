@@ -468,9 +468,9 @@ impl BloodBath {
                 self.clear_needs();
                 self.shown = PAGE;
             }
-            Message::ProofsChecked => {
+            Message::LimitedAccess => {
                 let _ = self.update(Message::Nav(Page::Browse));
-                self.toggle_need(bloodbath_core::proof::FEATURE.into());
+                self.toggle_need(bloodbath_core::access::FEATURE.into());
                 return to_top();
             }
             Message::IncludeUnknown(on) => self.include_unknown = on,

@@ -3,13 +3,14 @@
 //! them it has (`registry/claims/<id>.toml`). Every claim links to where the
 //! project says so. A feature with no claim is unknown, never "no".
 
+use crate::access;
 use crate::manifest::{Manifest, hides_text, is_valid_id};
 use crate::platform::Os;
-use crate::proof;
 use crate::registry::{App, Incumbent, normalize};
 use crate::search::{FILLER, NEGATIONS, REPLACING, singular, words_of};
 use frizbee::{Config, Matcher};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// The categories a feature can be limited to.
@@ -128,10 +129,6 @@ pub struct Claim {
     /// The systems it holds on, when not all.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub os: Vec<Os>,
-    /// The release it is about: only for [`proof::FEATURE`], where a new
-    /// release can change the answer without the project saying so.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub version: Option<String>,
 }
 
 impl Claim {
@@ -163,20 +160,10 @@ impl Claim {
 }
 
 impl Claim {
-    /// The systems it holds on; none stands for all. Proofs are about Linux
-    /// only: Blood compiles for nothing else.
-    pub fn on(&self) -> Vec<Os> {
-        match self.feature == proof::FEATURE {
-            true => vec![Os::Linux],
-            false => self.os.clone(),
-        }
-    }
-
     /// Whether the claim speaks for `os`. With no system given, every claim
     /// does.
     pub fn holds_on(&self, os: Option<Os>) -> bool {
-        let on = self.on();
-        os.is_none_or(|os| on.is_empty() || on.contains(&os))
+        os.is_none_or(|os| self.os.is_empty() || self.os.contains(&os))
     }
 }
 
@@ -190,9 +177,9 @@ impl Feature {
 }
 
 /// Whether `state` is enough for someone who needs `feature`. In part is, but
-/// not for the proofs: a partly proved app is not one whose proofs were checked.
+/// not for limited access: an app that can start other programs is not limited.
 pub fn meets(feature: &str, state: State) -> bool {
-    match feature == proof::FEATURE {
+    match feature == access::FEATURE {
         true => state == State::Yes,
         false => state.has(),
     }
@@ -201,22 +188,18 @@ pub fn meets(feature: &str, state: State) -> bool {
 /// What an app's claim says about a feature on `os`. `None` when nobody
 /// knows: no claim, or one for other systems only.
 pub fn state_of(app: &App, feature: &str, os: Option<Os>) -> Option<State> {
-    claims(app)
-        .find(|(c, _)| c.feature == feature && c.holds_on(os))
-        .map(|(_, state)| state)
+    if feature == access::FEATURE {
+        return access::state(app);
+    }
+    let mut claims = app.meta.features.iter();
+    claims.find(|c| c.feature == feature && c.holds_on(os)).map(|c| c.state)
 }
 
-/// Each claim of `app` with the state it gives the release on offer: what it
-/// says, or for the proofs what [`proof::state`] makes of it.
-pub fn claims(app: &App) -> impl Iterator<Item = (&Claim, State)> {
-    app.meta.features.iter().filter_map(|c| {
-        let state = if c.feature == proof::FEATURE {
-            proof::state(app)?
-        } else {
-            c.state
-        };
-        Some((c, state))
-    })
+/// Every claim about `app`: the registry's, and what [`access`] makes of the
+/// project's own files.
+pub fn claims(app: &App) -> impl Iterator<Item = Cow<'_, Claim>> {
+    let access = access::claim(app).map(Cow::Owned);
+    access.into_iter().chain(app.meta.features.iter().map(Cow::Borrowed))
 }
 
 /// Features by every way a query can name them, so that "terminal with gpu
@@ -322,6 +305,15 @@ where
         .collect())
 }
 
+/// [`lenient`] for one value: what this version does not understand is not known.
+pub(crate) fn lenient_one<'de, D, T>(d: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    Ok(serde_json::from_value(serde_json::Value::deserialize(d)?).ok())
+}
+
 const FEATURE_FIELDS: [&str; 6] = ["id", "name", "aliases", "applies_to", "description", "renamed_from"];
 
 /// Code hosts that serve every project: a claims file cannot name them as
@@ -369,8 +361,6 @@ struct ClaimEntry {
     note: Option<String>,
     #[serde(default)]
     os: Vec<Os>,
-    #[serde(default)]
-    version: Option<String>,
 }
 
 /// Parses and checks `registry/features.toml`. Aliases may not be the name
@@ -503,6 +493,11 @@ pub fn parse_claims(text: &str, app: &Manifest, features: &[Feature]) -> Result<
             }
             continue;
         };
+        if key == access::FEATURE {
+            errors.push(format!(
+                "`{key}` is read from the project's `package.blood`: leave it out"
+            ));
+        }
         if !feature.applies_to_category(app.category.as_deref()) {
             errors.push(format!(
                 "`{key}` is only for {}, and `{}` is in {}",
@@ -527,7 +522,7 @@ pub fn parse_claims(text: &str, app: &Manifest, features: &[Feature]) -> Result<
             None if entry.state == State::No => {
                 errors.push(at("a `no` needs a `quote` where the project says so".into()))
             }
-            None if entry.source != Source::Maintainer || key == proof::FEATURE => {
+            None if entry.source != Source::Maintainer => {
                 errors.push(at("needs a `quote` from the evidence, word for word".into()))
             }
             _ => {}
@@ -544,17 +539,6 @@ pub fn parse_claims(text: &str, app: &Manifest, features: &[Feature]) -> Result<
         {
             errors.push(at(format!("`checked` must be a date like 2026-12-19, not `{day}`")));
         }
-        match (&entry.version, key == proof::FEATURE) {
-            (None, true) => errors.push(at(
-                "needs the `version` it is about, such as \"v0.3.0\": another release may have been built differently"
-                    .into(),
-            )),
-            (Some(_), false) => errors.push(at(format!("only `{}` has a `version`", proof::FEATURE))),
-            _ => {}
-        }
-        if key == proof::FEATURE && matches!(entry.state, State::Plugin | State::Planned) {
-            errors.push(at("must be `yes`, `partial` or `no`".into()));
-        }
         claims.push(Claim {
             feature: key,
             state: entry.state,
@@ -564,7 +548,6 @@ pub fn parse_claims(text: &str, app: &Manifest, features: &[Feature]) -> Result<
             checked: entry.checked,
             note: entry.note,
             os: entry.os,
-            version: entry.version,
         });
     }
     claims.sort_by_key(|c| features.iter().position(|f| f.id == c.feature));
@@ -782,18 +765,6 @@ os = ["linux"]
         );
         let no = "[splits]\nstate = \"no\"\nsource = \"maintainer\"\nevidence = \"https://github.com/wezterm/wezterm\"";
         assert!(errors(no).contains("a `no` needs a `quote`"));
-    }
-
-    #[test]
-    fn a_maintainers_word_is_not_enough_about_proofs() {
-        let text = format!(
-            "{FEATURES}\n[[feature]]\nid = \"proofs-checked\"\nname = \"Proofs checked\"\ndescription = \"x\"\n"
-        );
-        let features = parse_features(&text, &incumbents()).unwrap();
-        let claim = "[proofs-checked]\nversion = \"v1\"\nstate = \"yes\"\nsource = \"maintainer\"\n\
-                     evidence = \"https://github.com/wezterm/wezterm\"\n";
-        assert!(parse_claims(claim, &app(), &features).unwrap_err()[0].contains("needs a `quote`"));
-        assert!(parse_claims(&format!("{claim}quote = \"proved\"\n"), &app(), &features).is_ok());
     }
 
     #[test]

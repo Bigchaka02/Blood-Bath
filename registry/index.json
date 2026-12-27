@@ -4230,16 +4230,14 @@
   ],
   "features": [
     {
-      "id": "proofs-checked",
-      "name": "Proofs checked",
+      "id": "limited-access",
+      "name": "Limited access",
       "aliases": [
-        "formally verified",
-        "formal verification",
-        "proved memory safe",
-        "proven memory safe",
-        "machine checked proofs"
+        "limited permissions",
+        "restricted access",
+        "least privilege"
       ],
-      "description": "The project says its release was built with all of Blood's proofs checked. BloodBath does not repeat the check."
+      "description": "The project's source limits what the app may use, such as files or the network, and Blood's compiler checks it. It is not a sandbox, and BloodBath does not repeat the check."
     },
     {
       "id": "gpu-rendering",

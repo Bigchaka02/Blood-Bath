@@ -10,7 +10,7 @@ use super::compiled;
 use super::release_files::{downloads, offered_files};
 use super::resolve::enrich;
 use bloodbath_core::github;
-use bloodbath_core::manifest::{Manifest, Source};
+use bloodbath_core::manifest::Manifest;
 use bloodbath_core::net;
 use bloodbath_core::policy::{Policy, rfc3339};
 use bloodbath_core::registry;
@@ -127,9 +127,9 @@ pub fn reason(submitted: &Manifest, base: Option<&Manifest>, recheck: bool) -> O
     }
 }
 
-/// The files the platforms install: release files and fixed URLs.
+/// The release files the platforms install.
 pub fn files(m: &Manifest, assets: &[bloodbath_core::assets::Asset]) -> Vec<File> {
-    let mut out: Vec<File> = offered_files(m, assets)
+    offered_files(m, assets)
         .into_iter()
         .map(|a| File {
             sha256: a
@@ -140,19 +140,7 @@ pub fn files(m: &Manifest, assets: &[bloodbath_core::assets::Asset]) -> Vec<File
             name: a.name,
             url: a.url,
         })
-        .collect();
-    for o in m.install.values() {
-        if let (Ok(Source::Url(_)), Some(url)) = (o.source(), &o.url)
-            && !out.iter().any(|f| &f.url == url)
-        {
-            out.push(File {
-                name: url.rsplit('/').next().unwrap_or(url).to_string(),
-                sha256: o.sha256.as_deref().map(str::to_ascii_lowercase),
-                url: url.clone(),
-            });
-        }
-    }
-    out
+        .collect()
 }
 
 /// GitHub, for where the files came from and who publishes them.
@@ -613,7 +601,6 @@ pub fn review_one(
             downloads: !files.is_empty(),
             linux,
             programs: app.manifest.binaries.clone(),
-            proofs_claimed: claims_proofs(dir, submitted),
             files: files
                 .iter()
                 .filter(|f| f.url.starts_with("https://"))
@@ -625,17 +612,6 @@ pub fn review_one(
                 .collect(),
         }),
     })
-}
-
-/// Whether the app's claims say that its proofs are checked: the claims file
-/// of a pull request, which the workflow puts beside the manifest, or the
-/// registry's.
-fn claims_proofs(dir: &Path, submitted: &Path) -> bool {
-    let listed = dir.join("claims").join(submitted.file_name().unwrap_or_default());
-    let text = std::fs::read_to_string(submitted.with_extension("claims")).or_else(|_| std::fs::read_to_string(listed));
-    let claims: toml::Table = text.unwrap_or_default().parse().unwrap_or_default();
-    let state = claims.get("proofs-checked").and_then(|c| c.get("state"));
-    state.and_then(|s| s.as_str()) == Some("yes")
 }
 
 /// VirusTotal's API, paced to its free limit.
@@ -682,23 +658,6 @@ mod tests {
     use super::*;
 
     const SHA: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-
-    #[test]
-    fn a_pull_requests_own_claim_about_proofs_counts_before_the_registrys() {
-        let dir = std::env::temp_dir().join(format!("bloodbath-claims-{}", std::process::id()));
-        let submitted = dir.join("submitted/tool.toml");
-        let write = |path: &str, state: &str| {
-            let to = dir.join(path);
-            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
-            std::fs::write(to, format!("[proofs-checked]\nstate = \"{state}\"\n")).unwrap();
-        };
-        assert!(!claims_proofs(&dir, &submitted), "no claim at all");
-        write("claims/tool.toml", "yes");
-        assert!(claims_proofs(&dir, &submitted));
-        write("submitted/tool.claims", "partial");
-        assert!(!claims_proofs(&dir, &submitted));
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
 
     #[derive(Default)]
     struct FakeVt {

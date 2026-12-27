@@ -72,7 +72,7 @@ pub(super) fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>, Pol
         }
     }
 
-    let mut repos: BTreeMap<String, &str> = BTreeMap::new();
+    let mut repos: BTreeMap<String, &Manifest> = BTreeMap::new();
     let mut names: BTreeMap<String, &str> = BTreeMap::new();
     for m in &manifests {
         let repo = m
@@ -80,8 +80,11 @@ pub(super) fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>, Pol
             .trim_end_matches('/')
             .trim_end_matches(".git")
             .to_lowercase();
-        if let Some(other) = repos.insert(repo, &m.id) {
-            errors.push(format!("`{}` and `{other}` list the same repository", m.id));
+        // Anomaly's tools live together, and its feed tells their releases apart.
+        if let Some(other) = repos.insert(repo, m)
+            && (m.anomaly.is_none() || other.anomaly.is_none())
+        {
+            errors.push(format!("`{}` and `{}` list the same repository", m.id, other.id));
         }
         if let Some(other) = names.insert(normalize(&m.name), &m.id) {
             errors.push(format!("`{}` and `{other}` have the same name", m.id));

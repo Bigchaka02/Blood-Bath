@@ -6,10 +6,10 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use bloodbath_core::access;
 use bloodbath_core::api::coverage;
 use bloodbath_core::manifest::Relation;
 use bloodbath_core::platform::Os;
-use bloodbath_core::proof;
 use bloodbath_core::search::MOST_FEATURES;
 use js_sys::{Array, JsString, Object};
 use wasm_bindgen::JsCast;
@@ -86,8 +86,8 @@ struct Catalog {
     cat_chips: Vec<HtmlElement>,
     /// The Features menu, shown once the search has loaded.
     features: Option<Features>,
-    /// The "Proofs checked" button beside the categories.
-    proofs: Option<HtmlElement>,
+    /// The "Limited access" button beside the categories.
+    limited: Option<HtmlElement>,
     unknown: Option<Unknown>,
     sort: Option<HtmlSelectElement>,
     /// The sort's first choice: the search's own ranking while something is
@@ -126,8 +126,8 @@ pub fn start(window: &Window, document: &Document, system: &str) {
         .filter_map(|i| children.item(i)?.dyn_into().ok())
         .collect();
     let features = features_menu(document);
-    let proofs = html("proofs");
-    let with_features = features.is_some() || proofs.is_some();
+    let limited = html("limited");
+    let with_features = features.is_some() || limited.is_some();
     let cards = all
         .iter()
         .filter_map(|el| {
@@ -164,7 +164,7 @@ pub fn start(window: &Window, document: &Document, system: &str) {
         shelves: elements(document.query_selector_all(".shelf")),
         cat_chips: elements(document.query_selector_all(".filters [data-category]")),
         features,
-        proofs,
+        limited,
         unknown: unknown_line(document),
         sort: by_id("sort").and_then(|el| el.dyn_into().ok()),
         sort_default: html("sort-default"),
@@ -746,11 +746,11 @@ impl Catalog {
 
     /// Whether the page has something to pick the feature with.
     fn offers(&self, id: &str) -> bool {
-        self.feature_row(id).is_some() || self.proofs.is_some() && id == proof::FEATURE
+        self.feature_row(id).is_some() || self.limited.is_some() && id == access::FEATURE
     }
 
     /// Keeps the features asked for in the address that the page offers, and
-    /// shows the menu and the proofs button once the search can use them.
+    /// shows the menu and the limited access button once the search can use them.
     fn start_features(&self) {
         if self.search.is_none() {
             self.need.borrow_mut().clear();
@@ -760,7 +760,7 @@ impl Catalog {
         self.list_features();
         if self.search.is_some() {
             let menu = self.features.as_ref().map(|f| &f.root);
-            for el in [menu, self.proofs.as_ref()].into_iter().flatten() {
+            for el in [menu, self.limited.as_ref()].into_iter().flatten() {
                 el.set_hidden(false);
             }
         }
@@ -783,8 +783,8 @@ impl Catalog {
         if need.is_empty() {
             self.include_unknown.set(false);
         }
-        if let Some(button) = &self.proofs {
-            let on = need.iter().any(|id| id == proof::FEATURE);
+        if let Some(button) = &self.limited {
+            let on = need.iter().any(|id| id == access::FEATURE);
             let _ = button.set_attribute("aria-pressed", if on { "true" } else { "false" });
         }
         let Some(f) = &self.features else {
@@ -1130,9 +1130,9 @@ impl Catalog {
                 c.fresh();
             });
         }
-        if let Some(proofs) = &self.proofs {
+        if let Some(limited) = &self.limited {
             let c = self.clone();
-            on(proofs, "click", move |_| c.toggle_feature(proof::FEATURE));
+            on(limited, "click", move |_| c.toggle_feature(access::FEATURE));
         }
         if let Some(sort) = &self.sort {
             let c = self.clone();

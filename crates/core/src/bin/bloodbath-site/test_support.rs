@@ -87,7 +87,6 @@ pub(super) fn index_with_a_claim() -> Index {
         checked: None,
         note: None,
         os: vec![Os::Macos, Os::Linux],
-        version: None,
     }];
     index
 }

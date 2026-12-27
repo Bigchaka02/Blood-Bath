@@ -2,6 +2,7 @@
 //! files, the pictures and the browser code.
 
 use crate::about::{about_page, agents_page};
+use crate::access_page::{self, access_page};
 use crate::alternatives::{alternatives_index, alternatives_page};
 use crate::app_page::app_page;
 use crate::bloodbath::{SITE, own_download};
@@ -11,7 +12,6 @@ use crate::home::home;
 use crate::layout::{layout, with_script};
 use crate::people::{Faces, contributor_files, local_faces};
 use crate::pictures::{LOGO_NOTICES, local_icons, program_logos};
-use crate::proofs::{self, proofs_page};
 use crate::static_files::{FILES, INSTALL_SH, stylesheet, versioned};
 use bloodbath_core::registry::Index;
 use std::fmt::Write;
@@ -143,7 +143,7 @@ pub(super) fn pages(index: &Index, faces: &Faces) -> Vec<(String, String)> {
         ("alternatives/".into(), alternatives_index(index)),
         ("agents/".into(), agents_page(index)),
         ("about/".into(), about_page(index, faces)),
-        (proofs::PATH.into(), proofs_page(index)),
+        (access_page::PATH.into(), access_page(index)),
     ];
     for app in &index.apps {
         out.push((format!("apps/{}/", app.id()), app_page(index, app)));
@@ -293,6 +293,6 @@ mod tests {
         let pages = pages(&index, &Faces::default());
         let map = sitemap(&pages);
         assert_eq!(map.matches("<url>").count(), pages.len());
-        assert!(map.contains("<loc>https://bloodbath.example/proofs/</loc>"));
+        assert!(map.contains("<loc>https://bloodbath.example/access/</loc>"));
     }
 }

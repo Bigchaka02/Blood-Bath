@@ -65,9 +65,8 @@ pub fn suggest(features: &[Feature], app: &Sources) -> Vec<Suggestion> {
             });
         }
     }
-    // Whether proofs were checked depends on how one release was built, which
-    // no sentence shows by itself: a person decides.
-    found.retain(|s| s.claim.feature != crate::proof::FEATURE);
+    // Read from the project's `package.blood` instead: no claim may name it.
+    found.retain(|s| s.claim.feature != crate::access::FEATURE);
     found.sort_by_key(|s| features.iter().position(|f| f.id == s.claim.feature));
     found
 }
@@ -82,7 +81,6 @@ fn draft(feature: &str, state: State, source: Source, evidence: &str, quote: &st
         checked: None,
         note: None,
         os: Vec::new(),
-        version: None,
     }
 }
 

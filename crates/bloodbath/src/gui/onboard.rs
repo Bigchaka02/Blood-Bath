@@ -601,7 +601,7 @@ impl BloodBath {
                     row![
                         self.framed(app.id(), &app.manifest.name, 44.0),
                         Space::new().width(FILL),
-                        self.proof(app).map(proof_mark),
+                        self.access(app).map(access_mark),
                         tick
                     ]
                     .spacing(10)

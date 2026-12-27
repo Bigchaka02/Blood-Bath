@@ -8,6 +8,8 @@
 
 #[path = "bloodbath-site/about.rs"]
 mod about;
+#[path = "bloodbath-site/access_page.rs"]
+mod access_page;
 #[path = "bloodbath-site/alternatives.rs"]
 mod alternatives;
 #[path = "bloodbath-site/app_page.rs"]
@@ -32,8 +34,6 @@ mod layout;
 mod people;
 #[path = "bloodbath-site/pictures.rs"]
 mod pictures;
-#[path = "bloodbath-site/proofs.rs"]
-mod proofs;
 #[path = "bloodbath-site/shelves.rs"]
 mod shelves;
 #[path = "bloodbath-site/static_files.rs"]

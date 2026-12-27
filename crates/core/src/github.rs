@@ -470,6 +470,16 @@ fn path_segment(s: &str) -> String {
         .collect()
 }
 
+/// A branch, tag or commit as part of a web address, where `/` stays.
+fn ref_path(name: &str) -> String {
+    name.split('/').map(path_segment).collect::<Vec<_>>().join("/")
+}
+
+/// The page of a file at a branch, tag or commit.
+pub fn file_page(owner: &str, name: &str, at: &str, path: &str) -> String {
+    format!("https://github.com/{owner}/{name}/blob/{}/{path}", ref_path(at))
+}
+
 /// Bytes of code per language.
 pub fn languages(owner: &str, name: &str) -> Result<BTreeMap<String, u64>> {
     Ok(api(&format!("/repos/{owner}/{name}/languages"))?.unwrap_or_default())
@@ -509,6 +519,7 @@ pub fn raw_file(owner: &str, name: &str, branch: &str, path: &str) -> Result<Opt
 /// `None` if the file does not exist.
 #[cfg(feature = "net")]
 pub fn raw_file(owner: &str, name: &str, branch: &str, path: &str) -> Result<Option<String>> {
+    let branch = ref_path(branch);
     let url = format!("https://raw.githubusercontent.com/{owner}/{name}/{branch}/{path}");
     let resp = net::client()?.get(&url).timeout(Duration::from_secs(30)).send()?;
     if resp.status() == reqwest::StatusCode::NOT_FOUND {
@@ -517,7 +528,7 @@ pub fn raw_file(owner: &str, name: &str, branch: &str, path: &str) -> Result<Opt
     if !resp.status().is_success() {
         bail!("{url}: HTTP {}", resp.status());
     }
-    Ok(Some(resp.text()?))
+    net::read_text(resp, &url).map(Some)
 }
 
 #[cfg(test)]

@@ -84,6 +84,35 @@ fn verify_checks() {
 }
 
 #[test]
+fn a_file_in_anomalys_feed_has_the_registrys_checksum_not_githubs() {
+    let h = "a".repeat(64);
+    let file = |url: &str| Asset {
+        name: "bgrep-linux-arm64.tar.gz".into(),
+        url: url.into(),
+        size: 1,
+        digest: Some(format!("sha256:{h}")),
+    };
+    for (url, how) in [
+        (
+            "https://anoma.ly/release/bgrep/files/a/b.tar.gz",
+            Verification::RegistryPin,
+        ),
+        (
+            "https://github.com/a/b/releases/download/v1/b.tar.gz",
+            Verification::GithubDigest,
+        ),
+    ] {
+        let (action, promised) = download_action(&[], &file(url), Format::TarGz, &mut Vec::new());
+        let Action::Download { check, .. } = action else {
+            unreachable!()
+        };
+        assert_eq!(promised, how);
+        assert_eq!(verify_with(&check, None, "f", &h).unwrap(), how);
+        assert!(verify_with(&check, None, "f", &"b".repeat(64)).is_err());
+    }
+}
+
+#[test]
 fn publisher_checksum_is_checked_next_to_the_digest() {
     let h = "a".repeat(64);
     let both = Check {
@@ -206,10 +235,8 @@ fn plans_from_index_without_network() {
         Os::Macos,
         crate::manifest::InstallOverride {
             kind: "github-release".into(),
-            url: None,
             asset_pattern: None,
             arches: Vec::new(),
-            sha256: None,
             package: None,
         },
     );
@@ -740,27 +767,16 @@ fn a_blood_program_is_refused_where_none_is_listed_and_an_old_processor_is_warne
 }
 
 #[test]
-fn a_plan_says_what_is_known_of_the_proofs_of_its_own_file() {
-    use crate::features::{Claim, Source, State};
+fn a_plan_says_what_its_own_file_may_use() {
     let mut a = packaged(&[]);
     a.meta.blood = crate::blood::example(crate::blood::Kind::All);
-    a.meta.blood[0].file = "tool-x86_64-unknown-linux-musl.tar.gz".into();
-    a.meta.features = vec![Claim {
-        feature: crate::proof::FEATURE.into(),
-        state: State::Yes,
-        source: Source::Extracted,
-        evidence: "https://github.com/a/tool".into(),
-        quote: Some("proved".into()),
-        checked: None,
-        note: None,
-        os: Vec::new(),
-        version: a.meta.latest_version.clone(),
-    }];
+    let read = |text: &str| access::Declared::read(text, "https://github.com/a/tool".into());
+    a.meta.access = read("Package { caps: [.Fs] }");
     let linux = host(Os::Linux, &[]);
     let notes = |a: &App, h: &Host| plan(a, h, &Config::default(), &[]).unwrap().notes;
-    assert!(notes(&a, &linux).is_empty(), "nothing to warn of");
-    a.meta.features[0].state = State::No;
-    assert!(notes(&a, &linux)[0].starts_with("No proofs: The project says"));
+    assert!(notes(&a, &linux).is_empty(), "nothing to say");
+    a.meta.access = read("Package { }");
+    assert!(notes(&a, &linux)[0].starts_with("Full access: The project sets no limit"));
     // An update through a package manager.
     let apt = receipt(Method::Package {
         manager: Manager::Apt,
@@ -784,7 +800,7 @@ fn updates_stay_with_what_installed_the_app() {
     let direct = receipt(Method::Managed { format: Format::TarGz });
     let p = plan_for(&a, &h, &with(Manager::Apt), Some(&direct), &[]).unwrap();
     assert_eq!(via(&p), None);
-    assert!(p.notes[0].starts_with("Proofs unknown: ") && p.notes.len() == 1);
+    assert!(p.notes[0].starts_with("Access unknown: ") && p.notes.len() == 1);
     assert!(unattended(&p));
     // From a manager, then the user went back to direct downloads. The name
     // in the receipt counts, also when the registry has changed since.
@@ -1072,16 +1088,16 @@ fn a_failed_test_here_is_a_note_and_nothing_more() {
         detail: Some("tool did not start: exit code 127".into()),
         programs: Vec::new(),
     };
-    let proofs = |p: &Plan| p.notes.len() == 1 && p.notes[0].starts_with("Proofs unknown: ");
+    let access_only = |p: &Plan| p.notes.len() == 1 && p.notes[0].starts_with("Access unknown: ");
     a.meta.tested = vec![test(h.platform, Outcome::Starts)];
-    assert!(proofs(&plan(&a, &h, &Config::default(), &[]).unwrap()));
+    assert!(access_only(&plan(&a, &h, &Config::default(), &[]).unwrap()));
 
     let elsewhere = Platform {
         os: Os::Linux,
         arch: Arch::Aarch64,
     };
     a.meta.tested = vec![test(elsewhere, Outcome::Fails)];
-    assert!(proofs(&plan(&a, &h, &Config::default(), &[]).unwrap()));
+    assert!(access_only(&plan(&a, &h, &Config::default(), &[]).unwrap()));
 
     a.meta.tested = vec![test(h.platform, Outcome::Fails)];
     let p = plan(&a, &h, &Config::default(), &[]).unwrap();

@@ -21,13 +21,13 @@ mod smooth;
 mod style;
 mod takeover;
 
+use bloodbath_core::access;
 use bloodbath_core::config::{Config, ThemeChoice};
 use bloodbath_core::install::{self, Action, Host, Plan, Progress};
 use bloodbath_core::manifest::{Kind, Relation};
 use bloodbath_core::paths::Paths;
 use bloodbath_core::pkgmgr::{Manager, Task as Job};
 use bloodbath_core::platform::Os;
-use bloodbath_core::proof;
 use bloodbath_core::receipts::{self, Method, Receipt, Verification};
 use bloodbath_core::registry::{self, App, Index};
 use bloodbath_core::replace::{self, Mode as NameMode};
@@ -230,8 +230,8 @@ enum Message {
     /// Require this feature, by id, in the list shown, or stop requiring it.
     Need(String),
     ClearNeeds,
-    /// All apps with their proofs checked, as a list.
-    ProofsChecked,
+    /// All apps with limited access, as a list.
+    LimitedAccess,
     /// Also list apps no claim speaks of for a feature required.
     IncludeUnknown(bool),
     /// Open the Features menu, or close it.
@@ -723,13 +723,13 @@ pub(crate) enum Place {
     Page,
 }
 
-/// How the app was built and what is known of its proofs, each with what it
+/// How the app was built and what it may use, each with what it
 /// means on hover. A card shows Verified build and no other label for the
 /// build: the app's page explains those.
 fn trust_marks<'a>(
     app: &App,
     place: Place,
-    proof: Option<(String, proof::Proof)>,
+    access: Option<(String, access::Access)>,
 ) -> [Option<Element<'a, Message>>; 2] {
     let unproven = || {
         app.unverified_build_note()
@@ -743,24 +743,24 @@ fn trust_marks<'a>(
     };
     let build = build.map(|(label, tone, note)| (label.to_string(), tone, note));
     let build = build.map(|(label, tone, note)| hint(pill(label, tone), note, tooltip::Position::Bottom));
-    [build, proof.map(proof_mark)]
+    [build, access.map(access_mark)]
 }
 
-/// The proof label, with what it means on hover.
-fn proof_mark<'a>((label, proof): (String, proof::Proof)) -> Element<'a, Message> {
+/// The access label, with what it means on hover.
+fn access_mark<'a>((label, access): (String, access::Access)) -> Element<'a, Message> {
     hint(
-        pill(label, proof_tone(proof.status)),
-        proof.note,
+        pill(label, access_tone(access.status)),
+        access.note,
         tooltip::Position::Bottom,
     )
 }
 
-fn proof_tone(status: proof::Status) -> Tone {
+fn access_tone(status: access::Status) -> Tone {
     match status {
-        proof::Status::Checked => Tone::Patina,
-        proof::Status::Partly => Tone::Warn,
+        access::Status::Limited => Tone::Patina,
+        access::Status::Partly => Tone::Warn,
         // Normal for the language today, so as quiet as not knowing.
-        proof::Status::Skipped | proof::Status::Unknown => Tone::Neutral,
+        access::Status::Full | access::Status::Unknown => Tone::Neutral,
     }
 }
 
@@ -1228,9 +1228,9 @@ impl BloodBath {
         page_width(self.width)
     }
 
-    /// What to say here of the app's proofs, if anything: see [`proof::shown`].
-    fn proof(&self, app: &App) -> Option<(String, proof::Proof)> {
-        proof::shown(app, self.host.platform, self.receipt(app.id()))
+    /// What to say here of what the app may use, if anything: see [`access::shown`].
+    fn access(&self, app: &App) -> Option<(String, access::Access)> {
+        access::shown(app, self.host.platform, self.receipt(app.id()))
     }
 
     fn receipt(&self, id: &str) -> Option<&Receipt> {

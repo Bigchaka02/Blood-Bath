@@ -204,7 +204,7 @@ pub fn thanks(document: &Document) {
             .and_then(|t| t.closest(".downloads a, .others a, .portable a").ok().flatten());
         // Without a direct file the link opens a list to choose from instead.
         let href = link.and_then(|l| Reflect::get(&l, &"href".into()).ok()?.as_string());
-        if href.is_some_and(|h| h.contains("/releases/download/")) {
+        if href.is_some_and(|h| h.contains("/releases/download/") || h.starts_with("https://anoma.ly/release/")) {
             thanks.set_hidden(false);
         }
     });

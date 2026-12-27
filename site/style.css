@@ -374,12 +374,12 @@ a.stat:hover { background: var(--hover); color: var(--body); }
 .ranked .what strong { display: block; font-size: 15px; color: var(--head); }
 .ranked .what span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
 .ranked .count { font-size: 13.5px; color: var(--body); }
-/* "Proofs checked", beside the categories */
-.tiles .proofs { margin-left: 8px; }
-.tiles .proofs::before { display: none; }
-.tiles .proofs strong { display: inline-flex; align-items: center; gap: 7px; }
-.tiles .proofs strong::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
-.tiles .proofs[aria-pressed="true"] { border-color: color-mix(in srgb, var(--good) 60%, var(--hair)); background: color-mix(in srgb, var(--good) 9%, var(--card)); }
+/* "Limited access", beside the categories */
+.tiles .limited { margin-left: 8px; }
+.tiles .limited::before { display: none; }
+.tiles .limited strong { display: inline-flex; align-items: center; gap: 7px; }
+.tiles .limited strong::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+.tiles .limited[aria-pressed="true"] { border-color: color-mix(in srgb, var(--good) 60%, var(--hair)); background: color-mix(in srgb, var(--good) 9%, var(--card)); }
 /* The Features menu in the bar: a button like the sort's that opens a list
    to tick features in, each with how many apps here are known to have it */
 .feats { position: relative; }
@@ -521,16 +521,16 @@ a.stat:hover { background: var(--hover); color: var(--body); }
 .others a { margin-right: 12px; }
 .star { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--soft-line); color: var(--muted); font-size: 14px; }
 .callout { margin: 22px 0 0; padding: 12px 16px; border: 1px solid; border-radius: 12px; font-size: 14px; color: var(--ink); }
-/* What is known of an app's proofs, in the tone of its label */
-.proof { --tone: var(--faint-big); margin: 22px 0 0; padding: 14px 18px; border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--tone) 7%, var(--page)); }
-.proof.yes { --tone: var(--good); }
-.proof.partly { --tone: var(--warn); }
-.proof p { margin: 6px 0 0; font-size: 14.5px; color: var(--ink); }
-.proof .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin: 0; }
-.proof .state { font-size: 15.5px; }
-.proof .built { font-size: 13.5px; color: var(--body); }
-.proof .said { padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--tone) 45%, transparent); }
-.proof .said a { color: var(--body); overflow-wrap: anywhere; }
+/* What an app may use, in the tone of its label */
+.access { --tone: var(--faint-big); margin: 22px 0 0; padding: 14px 18px; border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--tone) 7%, var(--page)); }
+.access.yes { --tone: var(--good); }
+.access.partly { --tone: var(--warn); }
+.access p { margin: 6px 0 0; font-size: 14.5px; color: var(--ink); }
+.access .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin: 0; }
+.access .state { font-size: 15.5px; }
+.access .built { font-size: 13.5px; color: var(--body); }
+.access .said { padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--tone) 45%, transparent); }
+.access .said a { color: var(--body); overflow-wrap: anywhere; }
 a.state { text-decoration: none; }
 a.state:hover { color: inherit; text-decoration: underline; }
 .callout.part { border-color: color-mix(in srgb, var(--link) 40%, transparent); background: color-mix(in srgb, var(--red) 8%, var(--page)); }

@@ -1,20 +1,20 @@
 //! An application's own page.
 
+use crate::access_page::access_link;
 use crate::bloodbath::{REPO, SITE, TO_REPO, has_address, own_stars};
-use crate::cards::{card, flags, proof_class, relation_badge, tile};
+use crate::cards::{access_class, card, flags, relation_badge, tile};
 use crate::downloads::{buttons, computers, on_windows, sources};
 use crate::get_page::get_panel;
 use crate::layout::{breadcrumbs, icon, json_ld, layout, pixel, shelf_head, star_count, trail};
-use crate::proofs::proof_link;
 use crate::static_files::{BADGE, asset};
 use crate::text::{
     category_name, esc, kind_name, license, listed, month, plain, short_date, stars, systems, time, updated_at,
     with_date,
 };
+use bloodbath_core::access;
 use bloodbath_core::features::{Claim, State};
 use bloodbath_core::manifest::{Kind, Relation};
 use bloodbath_core::platform::Os;
-use bloodbath_core::proof;
 use bloodbath_core::registry::{App, Index};
 use bloodbath_core::version;
 use serde_json::{Value, json};
@@ -100,7 +100,7 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
 /// What the app is known to have, one row per claim in the project's own
 /// words. Features without a claim are unknown and left out.
 fn feature_claims(index: &Index, app: &App) -> String {
-    let mut claims = proof::other_claims(app).peekable();
+    let mut claims = app.meta.features.iter().peekable();
     if claims.peek().is_none() {
         return String::new();
     }
@@ -223,10 +223,10 @@ fn listed_markdown(app: &App) -> String {
     format!("[![Listed on BloodBath]({SITE}/{BADGE})]({SITE}/apps/{}/)", app.id())
 }
 
-/// What is known of the proofs: the label, what it means for this release,
-/// how the program was built, and the project's own words.
-fn proof_panel(app: &App) -> String {
-    let Some(proof) = proof::of(app) else {
+/// What the app may use: the label, what it means for this release, how the
+/// program was built, and the project's file that says so.
+fn access_panel(app: &App) -> String {
+    let Some(access) = access::of(app) else {
         return String::new();
     };
     let built = app
@@ -234,19 +234,15 @@ fn proof_panel(app: &App) -> String {
         .map(|kind| format!(r#"<span class="built">{}</span>"#, esc(kind.label())))
         .unwrap_or_default();
     let mut out = format!(
-        "<section class=\"proof {}\"><p class=\"row\">{}{built}</p><p>{}</p>",
-        proof_class(proof.status),
-        proof_link(app),
-        esc(&proof.note)
+        "<section class=\"access {}\"><p class=\"row\">{}{built}</p><p>{}</p>",
+        access_class(access.status),
+        access_link(app),
+        esc(&access.note)
     );
-    if let Some(source) = proof.evidence.filter(|e| e.starts_with("https://")) {
-        let said = match &proof.quote {
-            Some(q) => format!("\u{201c}{}\u{201d}", esc(q)),
-            None => "What the project says".to_string(),
-        };
+    if let Some(source) = access.evidence.filter(|e| e.starts_with("https://")) {
         let _ = write!(
             out,
-            r#"<p class="said"><span class="sr">The project says: </span><a href="{}" rel="nofollow noopener">{said}</a></p>"#,
+            r#"<p class="said"><a href="{}" rel="nofollow noopener">What the project says</a></p>"#,
             esc(&source)
         );
     }
@@ -260,7 +256,7 @@ pub(super) fn callouts(app: &App) -> String {
     if let Some(note) = app.partial_blood_note() {
         let _ = writeln!(out, "<p class=\"callout part\">{}</p>", esc(&note));
     }
-    out.push_str(&proof_panel(app));
+    out.push_str(&access_panel(app));
     if let Some(note) = app.new_project_note() {
         let _ = writeln!(
             out,
@@ -485,7 +481,10 @@ pub(super) fn app_page(index: &Index, app: &App) -> String {
     if let Some(l) = license(app) {
         facts["license"] = json!(l);
     }
-    let has: Vec<&str> = proof::other_claims(app)
+    let has: Vec<&str> = app
+        .meta
+        .features
+        .iter()
         .filter(|c| c.state == State::Yes && c.checked.is_some() && c.os.is_empty())
         .map(|c| index.feature_name(&c.feature))
         .collect();
@@ -571,39 +570,20 @@ mod tests {
     }
 
     #[test]
-    fn an_app_page_shows_the_label_the_projects_words_and_how_it_was_built() {
+    fn an_app_page_shows_what_the_app_may_use_and_how_it_was_built() {
         let mut index = Index::parse(sample().as_bytes()).unwrap();
         let app = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
-        let page = |index: &Index| app_page(index, index.app("ripgrep").unwrap());
-        app.meta.latest_version = Some("v1.0.0".into());
         app.meta.blood = bloodbath_core::blood::example(bloodbath_core::blood::Kind::All);
-        app.meta.features = vec![Claim {
-            feature: proof::FEATURE.into(),
-            state: State::Yes,
-            source: bloodbath_core::features::Source::Extracted,
-            evidence: EVIDENCE.into(),
-            quote: Some("every proof <checked>".into()),
-            checked: None,
-            note: None,
-            os: Vec::new(),
-            version: Some("v1.0.0".into()),
-        }];
-        let html = page(&index);
+        app.meta.access = access::Declared::read("Package { caps: [.Fs, .Stdio] }", EVIDENCE.into());
+        let html = app_page(&index, index.app("ripgrep").unwrap());
         assert!(
-            html.contains(r#"<a class="state yes" href="/proofs/" title="What this label means">Proofs checked</a><span class="built">Blood only</span>"#),
+            html.contains(r#"<a class="state yes" href="/access/" title="What this label means">Limited access</a><span class="built">Blood only</span>"#),
             "{html}"
         );
+        assert!(html.contains("limits it to files and the terminal.") && html.contains("It is not a sandbox"));
         assert!(html.contains(&format!(
-            "<a href=\"{EVIDENCE}\" rel=\"nofollow noopener\">\u{201c}every proof &lt;checked&gt;\u{201d}</a>"
+            "<a href=\"{EVIDENCE}\" rel=\"nofollow noopener\">What the project says</a>"
         )));
-        let app = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
-        app.meta.latest_version = Some("v2.0.0".into());
-        let html = page(&index);
-        assert!(
-            html.contains("Checked for v1.0.0; not looked at for v2.0.0 yet."),
-            "{html}"
-        );
-        assert!(!html.contains("every proof"), "words about another release");
     }
 
     #[test]

@@ -1,6 +1,5 @@
 use super::*;
 use crate::platform::Arch;
-use crate::proof;
 use std::sync::{Arc, OnceLock};
 
 #[derive(Debug, Clone)]
@@ -247,13 +246,20 @@ pub(crate) fn download_action(
         check.checksum_file = Some((c.url.clone(), single));
     }
     check.digest = asset.digest.clone().filter(|d| d.starts_with("sha256:"));
+    if asset.url.starts_with(anomaly::HOST) {
+        // Anomaly's feed gave it to the registry; GitHub computed nothing.
+        let digest = check.digest.take();
+        check.pinned = digest.and_then(|d| Some(d.strip_prefix("sha256:")?.to_string()));
+    }
     if let Some(sig) = assets::signature_for(assets, &asset.name) {
         notes.push(format!(
             "The project also publishes a signature ({}); BloodBath verifies checksums, not signatures.",
             sig.name
         ));
     }
-    let verification = if check.checksum_file.is_some() {
+    let verification = if check.pinned.is_some() {
+        Verification::RegistryPin
+    } else if check.checksum_file.is_some() {
         Verification::PublisherChecksum
     } else if check.digest.is_some() {
         Verification::GithubDigest
@@ -396,21 +402,20 @@ pub fn plan(app: &App, host: &Host, config: &Config, blocked: &[Block]) -> Resul
     }
     let mut p = adopt_if_present(p, &|m, pkg| m.has_installed(pkg));
     p.notes.extend(old_processor_note(app, host, &p));
-    p.notes.extend(proof_note(app, &p));
+    p.notes.extend(access_note(app, &p));
     refuse_pulled(app, p, blocked)
 }
 
-/// What the proofs say about what this plan installs, unless all of them were
-/// checked. A download is the one file the registry looked at; a package is
-/// not.
-fn proof_note(app: &App, p: &Plan) -> Option<String> {
+/// What this plan's programs may use of the computer, unless that is limited.
+/// A download is the one file the registry looked at; a package is not.
+fn access_note(app: &App, p: &Plan) -> Option<String> {
     match &p.action {
-        Action::Download { .. } => proof::of(app)
-            .filter(|p| p.status != proof::Status::Checked)
-            .map(|p| p.line()),
+        Action::Download { .. } => access::of(app)
+            .filter(|a| a.status != access::Status::Limited)
+            .map(|a| a.line()),
         Action::Package { manager, .. } => app.blood().map(|_| {
             format!(
-                "Proofs unknown: BloodBath has not looked at how the package in {} was built.",
+                "Access unknown: BloodBath has not looked at how the package in {} was built.",
                 manager.label()
             )
         }),
@@ -499,7 +504,7 @@ pub fn plan_for(
         }
         refuse_where_it_cannot_run(app, host)?;
         let mut p = package(app, *manager, pkg, true, Vec::new());
-        p.notes.extend(proof_note(app, &p));
+        p.notes.extend(access_note(app, &p));
         // A pulled application is not updated through its package manager either.
         return refuse_pulled(app, p, blocked);
     }
@@ -586,27 +591,6 @@ fn default_plan(app: &App, host: &Host, config: &Config, offers: Offers) -> Resu
                     );
                 }
                 return Ok(package(app, m, ov.package.as_deref().unwrap_or_default(), false, notes));
-            }
-            Source::Url(format) => {
-                let url = ov.url.clone().unwrap_or_default();
-                let check = Check {
-                    pinned: ov.sha256.clone(),
-                    ..Check::default()
-                };
-                let verification = if check.pinned.is_some() {
-                    Verification::RegistryPin
-                } else {
-                    Verification::Unverified
-                };
-                let action = Action::Download {
-                    file_name: url_file_name(&url).to_string(),
-                    url,
-                    size: 0,
-                    format,
-                    check,
-                };
-                let v = app.meta.latest_version.clone().unwrap_or_else(|| "latest".into());
-                return Ok(finish(app, v, action, verification, notes));
             }
             Source::Release(format) => Filter {
                 pattern: ov.asset_pattern.as_deref(),

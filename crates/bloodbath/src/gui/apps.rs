@@ -273,7 +273,7 @@ fn card_body<'a>(
     width: f32,
     logo: Element<'a, Message>,
     meta: Row<'a, Message>,
-    proof: Option<(String, proof::Proof)>,
+    access: Option<(String, access::Access)>,
     notes: Vec<(String, String)>,
 ) -> Element<'a, Message> {
     let line = width - 44.0;
@@ -290,7 +290,7 @@ fn card_body<'a>(
     if app.new_project() {
         marks = marks.push(pill("New project", Tone::Warn));
     }
-    for mark in trust_marks(app, Place::Card, proof) {
+    for mark in trust_marks(app, Place::Card, access) {
         marks = marks.push(mark);
     }
     for (shown, whole) in notes {
@@ -408,16 +408,16 @@ fn empty_search<'a>(query: &str) -> Element<'a, Message> {
 }
 
 /// The order to show apps in: the most starred first. Where nobody knows the
-/// stars, those with their proofs checked, then the newest releases.
+/// stars, those with limited access, then the newest releases.
 fn by_standing(a: &App, b: &App) -> std::cmp::Ordering {
     let stars = b.meta.stars.cmp(&a.meta.stars);
     stars
-        .then_with(|| proofs_checked(b).cmp(&proofs_checked(a)))
+        .then_with(|| is_limited(b).cmp(&is_limited(a)))
         .then_with(|| b.meta.released_at.cmp(&a.meta.released_at))
 }
 
-fn proofs_checked(app: &App) -> bool {
-    proof::of(app).is_some_and(|p| p.status == proof::Status::Checked)
+fn is_limited(app: &App) -> bool {
+    access::of(app).is_some_and(|p| p.status == access::Status::Limited)
 }
 
 impl BloodBath {
@@ -486,7 +486,7 @@ impl BloodBath {
         meta = meta.push(Space::new().width(FILL)).push(self.action(app));
         let logo = self.framed(app.id(), &app.manifest.name, 46.0);
         let notes = self.coverage_parts(app, ((width - 44.0) / 9.0) as usize);
-        let body = card_body(app, &old, rel, width, logo, meta, self.proof(app), notes);
+        let body = card_body(app, &old, rel, width, logo, meta, self.access(app), notes);
         button(container(stack![body, card_art(app)]).clip(true))
             .width(FILL)
             .height(CARD_HEIGHT)
@@ -590,7 +590,7 @@ impl BloodBath {
                     }),
                 text(app.manifest.name.clone()).size(20).font(style::SEMIBOLD),
                 fit(rel),
-                self.proof(app).map(proof_mark),
+                self.access(app).map(access_mark),
             ]
             .spacing(6);
             let card = column![
@@ -645,8 +645,8 @@ impl BloodBath {
         if app.partial_blood() {
             name = name.push(partly_blood(app));
         }
-        let [_, proof] = trust_marks(app, Place::Card, self.proof(app));
-        name = name.push(proof);
+        let [_, access] = trust_marks(app, Place::Card, self.access(app));
+        name = name.push(access);
         let mut about = column![name].spacing(3);
         if let Some(note) = self.coverage_note(app) {
             about = about.push(muted(note).size(13));
@@ -928,7 +928,7 @@ impl BloodBath {
                     .spacing(10)
                     .align_y(Alignment::Center),
                     fit(*rel),
-                    self.proof(app).map(proof_mark),
+                    self.access(app).map(access_mark),
                     row![Space::new().width(FILL), control],
                 ]
                 .spacing(10);
@@ -955,11 +955,11 @@ impl BloodBath {
     }
 
     /// An app on Discover in a compact card: its logo, name, two lines on
-    /// what it is, its stars and proof label, and its one action.
+    /// what it is, its stars and access label, and its one action.
     fn shop_card<'a>(&'a self, app: &'a App) -> Element<'a, Message> {
         let mut meta = row![self.stars(app)].spacing(10).align_y(Alignment::Center);
-        meta = match (self.proof(app), &app.manifest.category) {
-            (Some(proof), _) => meta.push(proof_mark(proof)),
+        meta = match (self.access(app), &app.manifest.category) {
+            (Some(access), _) => meta.push(access_mark(access)),
             (None, Some(c)) => meta.push(faint(capitalize(c)).size(12.5)),
             (None, None) => meta,
         };
@@ -1097,15 +1097,15 @@ impl BloodBath {
                 .spacing(14)
                 .into(),
         });
-        // Without stars nobody knows what is popular, so what was proved goes
-        // first instead.
+        // Without stars nobody knows what is popular, so limited access
+        // goes first instead.
         let (title, mut apps, all) = if self.knows_stars() {
             ("Most popular", self.popular(), Message::Nav(Page::Browse))
         } else {
-            ("Proofs checked", self.popular(), Message::ProofsChecked)
+            ("Limited access", self.popular(), Message::LimitedAccess)
         };
         if !self.knows_stars() {
-            apps.retain(|a| proofs_checked(a));
+            apps.retain(|a| is_limited(a));
         }
         let (cols, _) = self.columns();
         let more = apps.len() > cols * 2;
@@ -1131,7 +1131,7 @@ impl BloodBath {
         let shown = self.popular();
         let mut recent: Vec<&App> = shown.iter().copied().filter(|a| a.meta.released_at.is_some()).collect();
         recent.sort_by(|a, b| b.meta.released_at.cmp(&a.meta.released_at));
-        let checked = recent.iter().copied().filter(|a| proofs_checked(a)).collect();
+        let checked = recent.iter().copied().filter(|a| is_limited(a)).collect();
         let desktop = shown.into_iter().filter(|a| a.manifest.gui).collect();
         let released = |a: &App| {
             let version = a.meta.latest_version.as_deref().map(version::display).unwrap_or("");
@@ -1144,7 +1144,7 @@ impl BloodBath {
         };
         let lists = [
             self.knows_stars()
-                .then(|| self.short_list(proof::Status::Checked.label(), checked, category))
+                .then(|| self.short_list(access::Status::Limited.label(), checked, category))
                 .flatten(),
             self.short_list("New releases", recent, released),
             self.short_list("Desktop apps", desktop, category),
@@ -1222,7 +1222,7 @@ impl BloodBath {
             return empty_search(&self.query);
         }
         let mut controls = row![
-            self.proofs_filter(),
+            self.limited_filter(),
             filter_button(
                 "Desktop apps only",
                 filters.desktop,
@@ -1447,12 +1447,12 @@ impl BloodBath {
             .align_y(Alignment::Center),
             row![
                 self.need.is_empty().then_some(sorts),
-                // Said of a mix of features: the proofs alone need no word on it.
+                // Said of a mix of features: limited access alone needs no word on it.
                 self.need
                     .iter()
-                    .any(|id| id != proof::FEATURE)
+                    .any(|id| id != access::FEATURE)
                     .then(|| faint("Apps known to have them fully come first").size(13)),
-                self.proofs_filter(),
+                self.limited_filter(),
                 desktop,
                 Space::new().width(FILL)
             ]
@@ -1631,7 +1631,7 @@ impl BloodBath {
         if app.new_project() {
             chips = chips.push(pill("New project", Tone::Warn));
         }
-        for mark in trust_marks(app, Place::Page, self.proof(app)) {
+        for mark in trust_marks(app, Place::Page, self.access(app)) {
             chips = chips.push(mark);
         }
         let test_here = app.tested_on(self.host.platform);
@@ -1670,9 +1670,8 @@ impl BloodBath {
         if let Some(note) = app.partial_blood_note() {
             notices.push(notice(notice_text(note), Tone::Blood));
         }
-        if let Some((label, proof)) = self.proof(app) {
-            let said = proof.quote.map(|q| muted(format!("“{q}”")).size(NOTICE_SIZE));
-            let more = proof.evidence.map(|page| {
+        if let Some((label, access)) = self.access(app) {
+            let more = access.evidence.map(|page| {
                 button(text("What it says").size(13))
                     .padding([6, 14])
                     .style(style::secondary)
@@ -1680,23 +1679,19 @@ impl BloodBath {
             });
             notices.push(notice(
                 row![
-                    column![
-                        rich_text![
-                            span::<(), _>(format!("{label}.")).font(style::SEMIBOLD),
-                            span(" "),
-                            span(proof.note)
-                        ]
-                        .size(NOTICE_SIZE)
-                        .line_height(NOTICE_LINE),
-                        said,
+                    rich_text![
+                        span::<(), _>(format!("{label}.")).font(style::SEMIBOLD),
+                        span(" "),
+                        span(access.note)
                     ]
-                    .spacing(6)
+                    .size(NOTICE_SIZE)
+                    .line_height(NOTICE_LINE)
                     .width(FILL),
                     more,
                 ]
                 .spacing(12)
                 .align_y(Alignment::Center),
-                proof_tone(proof.status),
+                access_tone(access.status),
             ));
         }
         if let Some(detail) = app.new_project_detail() {
@@ -1991,20 +1986,20 @@ impl BloodBath {
                 .push(line());
         }
         strip = strip.extend([cell("Version", words(version.to_string()), released), line().into()]);
-        if let Some((label, proof)) = self.proof(app) {
-            let answer = match proof.status {
-                proof::Status::Checked => "Checked",
-                proof::Status::Partly => "Partly",
-                proof::Status::Skipped => "None",
-                proof::Status::Unknown => "Unknown",
+        if let Some((label, access)) = self.access(app) {
+            let answer = match access.status {
+                access::Status::Limited => "Limited",
+                access::Status::Partly => "Partly limited",
+                access::Status::Full => "Full",
+                access::Status::Unknown => "Unknown",
             };
-            let about = match label.strip_prefix(proof.label.as_str()) {
+            let about = match label.strip_prefix(access.label.as_str()) {
                 // " in 0.3.0", when another file is installed.
                 Some(release) if !release.is_empty() => release.trim().to_string(),
-                _ if proof.by_project => "says the project".into(),
+                _ if access.evidence.is_some() => "says the project".into(),
                 _ => "for this release".into(),
             };
-            strip = strip.push(cell("Proofs", words(answer.into()), about)).push(line());
+            strip = strip.push(cell("Access", words(answer.into()), about)).push(line());
         }
         strip = strip.push(cell(
             "Works on",
@@ -2176,7 +2171,7 @@ impl BloodBath {
 /// a link to the page that says so. `None` when nothing is known: a feature
 /// with no claim is unknown, so it is left out, never shown as missing.
 fn features<'a>(index: &'a Index, app: &'a App) -> Option<Element<'a, Message>> {
-    let rows: Vec<_> = proof::other_claims(app).map(|c| feature_row(index, c)).collect();
+    let rows: Vec<_> = app.meta.features.iter().map(|c| feature_row(index, c)).collect();
     if rows.is_empty() {
         return None;
     }
@@ -2687,7 +2682,7 @@ mod tests {
             width,
             logo,
             meta,
-            proof::of(app).map(|p| (p.label.clone(), p)),
+            access::of(app).map(|p| (p.label.clone(), p)),
             Vec::new(),
         )
     }
@@ -2980,10 +2975,10 @@ mod tests {
     }
 
     #[test]
-    fn proofs_unknown_to_us_say_so_on_the_card_and_the_page() {
+    fn access_unknown_to_us_is_said_on_the_card_and_the_page() {
         let renderer = software_renderer();
-        let app = opened("proofs");
-        let mark = |texts: &[(String, Rectangle)]| texts.iter().any(|(t, _)| t == "Proofs unknown");
+        let app = opened("access");
+        let mark = |texts: &[(String, Rectangle)]| texts.iter().any(|(t, _)| t == "Access unknown");
         assert!(mark(&page_of(&app, "ripgrep", &renderer)));
         let ripgrep = app.index.app("ripgrep").unwrap();
         let (_, card) = lay_out(app.card(ripgrep, None, 315.0), Size::new(315.0, 1000.0), &renderer);
@@ -3020,7 +3015,6 @@ mod tests {
             checked: None,
             note: None,
             os: Vec::new(),
-            version: None,
         }
     }
 
@@ -3114,7 +3108,7 @@ mod tests {
 
     #[test]
     #[ignore = "registry/index.json has no apps yet"]
-    fn without_stars_discover_starts_with_what_was_proved_and_calls_nothing_popular() {
+    fn without_stars_discover_starts_with_limited_access_and_calls_nothing_popular() {
         let renderer = software_renderer();
         let mut app = opened("no-stars");
         let ours = concat!(env!("CARGO_MANIFEST_DIR"), "/../../registry/index.json");
@@ -3132,17 +3126,17 @@ mod tests {
             lay_out(view, room, &renderer).1.into_iter().map(|(t, _)| t).collect()
         };
         let discover = texts(app.discover());
-        assert!(discover.iter().any(|t| t == "Proofs checked"), "{discover:?}");
+        assert!(discover.iter().any(|t| t == "Limited access"), "{discover:?}");
         assert!(
             !discover.iter().any(|t| t.to_lowercase().contains("popular")),
             "{discover:?}"
         );
 
-        let _ = app.update(Message::ProofsChecked);
+        let _ = app.update(Message::LimitedAccess);
         assert!(app.page == Page::Browse && app.feature_filters().is_none());
-        let checked = app.index.apps.iter().filter(|a| proofs_checked(a)).count();
+        let checked = app.index.apps.iter().filter(|a| is_limited(a)).count();
         assert_eq!(app.browsed().0.len(), checked);
-        assert!(app.browsed().0.into_iter().all(proofs_checked));
+        assert!(app.browsed().0.into_iter().all(is_limited));
         assert!(texts(app.browse()).iter().any(|t| *t == checked.to_string()));
     }
 

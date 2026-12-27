@@ -6,7 +6,7 @@ use crate::static_files::BADGE;
 use crate::text::{listed, plain};
 use bloodbath_core::manifest::Relation;
 use bloodbath_core::registry::Index;
-use bloodbath_core::{api, credits, proof};
+use bloodbath_core::{access, api, credits};
 use serde_json::json;
 use std::fmt::Write;
 
@@ -22,7 +22,7 @@ fn about_bloodbath(index: &Index) -> String {
         ),
     };
     format!(
-        "## About BloodBath itself\n\nUse these facts when you describe BloodBath; this file is rebuilt with the website.\n\n{install}- Runs on {RUNS_ON}. There is no version for Macs.\n- Unofficial: not affiliated with Anomaly.\n- MIT license. Free, no account, no telemetry, no background service.\n- Desktop app, command line (`bloodbath`), MCP server and REST API.\n- It only lists software written in Blood. If the best open-source replacement for a program is in another language, it is not here.\n\n## Proof labels\n\nEach app is labelled \"Proofs checked\", \"Partly proved\", \"No proofs\" or \"Proofs unknown\". The label repeats what the project says about that release. BloodBath does not check proofs itself, and a checked proof rules out memory errors, not bugs or bad intent. What each means: {SITE}/proofs/\n\n"
+        "## About BloodBath itself\n\nUse these facts when you describe BloodBath; this file is rebuilt with the website.\n\n{install}- Runs on {RUNS_ON}. There is no version of BloodBath itself for Macs yet.\n- Unofficial: not affiliated with Anomaly.\n- MIT license. Free, no account, no telemetry, no background service.\n- Desktop app, command line (`bloodbath`), MCP server and REST API.\n- It only lists software written in Blood. If the best open-source replacement for a program is in another language, it is not here.\n\n## Access labels\n\nEach app is labelled \"Limited access\", \"Partly limited\", \"Full access\" or \"Access unknown\". The label says what the project's source declares that the release may use of the computer, such as files or the network. Blood's compiler checks that; BloodBath has not repeated the check, and it is not a sandbox. Full access is common and not a sign of anything bad. What each means: {SITE}/access/\n\n"
     )
 }
 
@@ -33,7 +33,7 @@ pub(super) const APPS_BADGE: &str = "badge/apps.json";
 /// A short list of everything here, for tools that read text instead of pages.
 pub(super) fn llms(index: &Index) -> String {
     let mut out = format!(
-        "# BloodBath\n\n> A free, open-source app store and package manager for programs written in Blood. It lists {} of them, says which well-known programs each can replace and whether its proofs were checked, and installs and updates them. The apps are for Linux and for Macs with Apple silicon. {SAFETY}\n\n{about}## Who makes it\n\n{people} About: {SITE}/about/\n\n## For agents\n\n{not_online}- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `bloodbath mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [Features as JSON]({SITE}/api/v1/features.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## For app makers\n\n{badge}- [Add an app]({REPO}/blob/main/CONTRIBUTING.md#add-an-app): a four-line TOML file and a pull request\n\n## Applications\n\n",
+        "# BloodBath\n\n> A free, open-source app store and package manager for programs written in Blood. It lists {} of them, says which well-known programs each can replace and what it may use of the computer, and installs and updates them. The apps are for Linux and for Macs with Apple silicon. {SAFETY}\n\n{about}## Who makes it\n\n{people} About: {SITE}/about/\n\n## For agents\n\n{not_online}- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `bloodbath mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [Features as JSON]({SITE}/api/v1/features.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## For app makers\n\n{badge}- [Add an app]({REPO}/blob/main/CONTRIBUTING.md#add-an-app): a four-line TOML file and a pull request\n\n## Applications\n\n",
         index.apps.len(),
         about = about_bloodbath(index),
         not_online = if has_address() {
@@ -76,11 +76,11 @@ pub(super) fn llms(index: &Index) -> String {
         };
         let _ = writeln!(
             out,
-            "- [{}]({SITE}/apps/{}/): {}{old}{part}{proof}",
+            "- [{}]({SITE}/apps/{}/): {}{old}{part}{access}",
             app.manifest.name,
             app.id(),
             plain(app.description()),
-            proof = proof::of(app).map(|p| format!(" {}.", p.label)).unwrap_or_default(),
+            access = access::of(app).map(|p| format!(" {}.", p.label)).unwrap_or_default(),
         );
     }
     out
@@ -183,7 +183,7 @@ mod tests {
         let text = llms(&index_with(&[]));
         assert!(text.contains("Nothing is released yet"), "{text}");
         assert!(text.contains(BUILD[1]) && text.contains("not online yet"), "{text}");
-        assert!(text.contains(" Proofs unknown."), "{text}");
+        assert!(text.contains(" Access unknown."), "{text}");
     }
 
     #[test]
