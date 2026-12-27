@@ -161,7 +161,7 @@ fn stats(index: &Index) -> String {
     out
 }
 
-/// The README's reasons, under the app's pitch.
+/// Why to use BloodBath, as cards.
 fn why_bloodbath() -> String {
     format!(
         r#"<section id="why" class="why shelf wrap" aria-labelledby="why-title">

@@ -2,8 +2,7 @@ name: CI
 
 # Adding applications changes no code. The Registry workflow checks those
 # entries; registry/index.json is built into the program, so it is tested here.
-# The tests also read the website, the README and the workflows that are not
-# left out below.
+# The tests also read the website and the workflows that are not left out below.
 on:
   push:
     branches: [main]
@@ -14,7 +13,6 @@ on:
       - "!registry/features.toml"
       - "!registry/incumbents.toml"
       - "!**.md"
-      - README.md
       - "!worker/**"
       - "!.github/ISSUE_TEMPLATE/**"
       - "!.github/workflows/deps.yml"
@@ -29,7 +27,6 @@ on:
       - "!registry/features.toml"
       - "!registry/incumbents.toml"
       - "!**.md"
-      - README.md
       - "!worker/**"
       - "!.github/ISSUE_TEMPLATE/**"
       - "!.github/workflows/deps.yml"

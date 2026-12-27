@@ -33,8 +33,7 @@ fn about_bloodbath(index: &Index) -> String {
     )
 }
 
-/// The app count as a [shields.io endpoint](https://shields.io/badges/endpoint-badge),
-/// so BloodBath's own README shows the live number.
+/// The app count as a [shields.io endpoint](https://shields.io/badges/endpoint-badge).
 pub(super) const APPS_BADGE: &str = "badge/apps.json";
 
 /// A short list of everything here, for tools that read text instead of pages.

@@ -1,10 +1,9 @@
 //! The team and the contributors, with their pictures.
 
-use crate::pictures::{ICON_SIZE, Picture, local_pictures};
+use crate::pictures::{ICON_SIZE, local_pictures};
 use crate::text::esc;
 use bloodbath_core::credits::PEOPLE;
 use std::collections::BTreeSet;
-use std::fmt::Write;
 use std::path::Path;
 
 /// GitHub logins of BloodBath's contributors: the authors of merged pull
@@ -53,12 +52,12 @@ pub(super) fn contributed(list: &str) -> Vec<(&str, &str)> {
         .collect()
 }
 
-/// Someone on the team or outside it, with the site's copy of their GitHub
-/// picture when it could be fetched.
+/// Someone on the team or outside it, with the path of the site's copy of their
+/// GitHub picture when it could be fetched.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Contributor {
     pub(super) login: String,
-    pub(super) avatar: Option<Picture>,
+    pub(super) avatar: Option<String>,
 }
 
 /// The people the About page shows: the team, and the contributors to thank.
@@ -99,9 +98,9 @@ fn avatar_url(login: &str) -> String {
 /// A contributor's picture, or the first letter of their login.
 pub(super) fn avatar(c: &Contributor) -> String {
     match &c.avatar {
-        Some(p) => format!(
+        Some(path) => format!(
             r#"<img class="avatar" src="{}" width="40" height="40" alt="" loading="lazy">"#,
-            esc(&p.path)
+            esc(path)
         ),
         None => format!(
             r#"<span class="avatar" aria-hidden="true">{}</span>"#,
@@ -114,118 +113,15 @@ fn initial(login: &str) -> String {
     login.chars().take(1).flat_map(char::to_uppercase).collect()
 }
 
-const THANKS_W: usize = 720;
-const THANKS_COLUMNS: usize = 8;
-const THANKS_CELL_H: usize = 96;
-const THANKS_PICTURE: usize = 56;
-/// Longer logins are cut short to fit under their picture.
-const THANKS_LOGIN_CHARS: usize = 13;
-
-/// The contributors as pictures with their logins, light and dark, for the
-/// README. GitHub shows a README's SVG as an image, which loads nothing from
-/// elsewhere, so the pictures are inside it.
-pub(super) fn contributor_files(thanks: &[Contributor]) -> Vec<(&'static str, String)> {
-    if thanks.is_empty() {
-        return Vec::new();
-    }
-    [
-        ("contributors-light.svg", "#4a4945", "#e8e6dc"),
-        ("contributors-dark.svg", "#d6d2ca", "#3b3934"),
-    ]
-    .into_iter()
-    .map(|(file, text, edge)| (file, contributor_svg(thanks, text, edge)))
-    .collect()
-}
-
-fn contributor_svg(thanks: &[Contributor], text: &str, edge: &str) -> String {
-    use base64::Engine as _;
-    let cell_w = THANKS_W / THANKS_COLUMNS;
-    let height = thanks.len().div_ceil(THANKS_COLUMNS) * THANKS_CELL_H;
-    let logins: Vec<&str> = thanks.iter().map(|c| c.login.as_str()).collect();
-    let mut svg = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{THANKS_W}" height="{height}" viewBox="0 0 {THANKS_W} {height}" role="img" aria-label="BloodBath's contributors: {}">"#,
-        esc(&logins.join(", "))
-    );
-    let _ = write!(
-        svg,
-        r#"<style>.t{{font:12px -apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:{text}}}.l{{font-size:22px;font-weight:600}}</style><defs><clipPath id="round" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs>"#
-    );
-    for (row, people) in thanks.chunks(THANKS_COLUMNS).enumerate() {
-        let left = (THANKS_W - people.len() * cell_w) / 2;
-        let top = row * THANKS_CELL_H + 8;
-        for (i, c) in people.iter().enumerate() {
-            let cx = left + i * cell_w + cell_w / 2;
-            let r = THANKS_PICTURE / 2;
-            match &c.avatar {
-                Some(p) => {
-                    let _ = write!(
-                        svg,
-                        r#"<image href="data:image/png;base64,{}" x="{}" y="{top}" width="{THANKS_PICTURE}" height="{THANKS_PICTURE}" clip-path="url(#round)"/>"#,
-                        base64::engine::general_purpose::STANDARD.encode(&p.png),
-                        cx - r
-                    );
-                }
-                None => {
-                    let _ = write!(
-                        svg,
-                        r#"<circle cx="{cx}" cy="{}" r="{r}" fill="{edge}"/><text class="t l" x="{cx}" y="{}" text-anchor="middle">{}</text>"#,
-                        top + r,
-                        top + r + 8,
-                        esc(&initial(&c.login))
-                    );
-                }
-            }
-            let _ = write!(
-                svg,
-                r#"<circle cx="{cx}" cy="{}" r="{r}" fill="none" stroke="{edge}"/><text class="t" x="{cx}" y="{}" text-anchor="middle">{}</text>"#,
-                top + r,
-                top + THANKS_PICTURE + 20,
-                esc(&short_login(&c.login))
-            );
-        }
-    }
-    svg.push_str("</svg>\n");
-    svg
-}
-
-fn short_login(login: &str) -> String {
-    if login.chars().count() <= THANKS_LOGIN_CHARS {
-        return login.to_string();
-    }
-    let mut short: String = login.chars().take(THANKS_LOGIN_CHARS - 1).collect();
-    short.push('…');
-    short
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::thanks;
 
     #[test]
     fn contributors_leave_out_the_team_and_bots() {
         let list =
             "bigchaka02\nsemantic-release-bot\ndependabot[bot]\nDamienDrash\n\nerkamyaman\n<script>\ndamiendrash\n";
         assert_eq!(contributors(list), ["DamienDrash", "erkamyaman"]);
-    }
-
-    #[test]
-    fn contributor_files_carry_their_pictures_in_both_themes() {
-        assert!(contributor_files(&[]).is_empty());
-        let files = contributor_files(&thanks());
-        let names: Vec<_> = files.iter().map(|(n, _)| *n).collect();
-        assert_eq!(names, ["contributors-light.svg", "contributors-dark.svg"]);
-        for (_, svg) in &files {
-            assert!(svg.starts_with(
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="720" height="96" viewBox="0 0 720 96" role="img" aria-label="BloodBath's contributors: Squirreljetpack, erkamyaman">"#
-            ));
-            assert!(svg.contains(r#"href="data:image/png;base64,AQID""#));
-            assert!(svg.contains(">Squirreljetp…</text>"));
-            assert!(svg.contains(r#"text-anchor="middle">E</text>"#));
-            assert!(!svg.replace("http://www.w3.org/2000/svg", "").contains("http"));
-        }
-        let nine = vec![thanks()[1].clone(); 9];
-        assert!(contributor_files(&nine)[0].1.contains(r#"height="192""#));
     }
 
     #[test]

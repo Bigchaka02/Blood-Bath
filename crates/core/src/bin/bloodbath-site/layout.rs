@@ -17,7 +17,7 @@ pub(super) fn with_script(page: &str, tag: Option<&str>) -> String {
     page.replacen(SCRIPT_SLOT, tag.unwrap_or_default(), 1)
 }
 
-/// One of the README's pixel-art icons. They are drawn on a grid of 3-pixel
+/// One of the site's pixel-art icons. They are drawn on a grid of 3-pixel
 /// squares, so they stay sharp at 36 and 54 pixels.
 pub(super) fn pixel(name: &str) -> String {
     format!(
@@ -26,7 +26,7 @@ pub(super) fn pixel(name: &str) -> String {
     )
 }
 
-/// Cards of an icon, a title and a line of HTML, as the README lays them out.
+/// Cards of an icon, a title and a line of HTML.
 pub(super) fn features(items: &[(&str, &str, &str)]) -> String {
     let cards: String = items
         .iter()

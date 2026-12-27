@@ -65,12 +65,7 @@ pub(super) fn local_icons(index: &mut Index, out: &Path) -> bloodbath_core::Resu
         bloodbath_core::bail!("too few logos to publish: {} of {}", icons.len(), urls.len());
     }
     for app in &mut index.apps {
-        app.meta.icon = app
-            .meta
-            .icon
-            .as_ref()
-            .and_then(|u| icons.get(u))
-            .map(|p| p.path.clone());
+        app.meta.icon = app.meta.icon.as_ref().and_then(|u| icons.get(u)).cloned();
     }
     Ok(())
 }
@@ -226,18 +221,11 @@ fn has_notice(notices: &str, id: &str) -> bool {
         .any(|line| !line.trim().is_empty())
 }
 
-/// A picture from elsewhere, shrunk and saved on the site.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Picture {
-    /// Where the site serves it, such as `/icons/0a1b2c3d4e5f6071.png`.
-    pub(super) path: String,
-    pub(super) png: Vec<u8>,
-}
-
 /// Fetch each picture, shrink it and write it under `out/<folder>/` with a
-/// name from its contents. The ones that cannot be fetched or read are left
-/// out of the map.
-pub(super) fn local_pictures(urls: &[String], out: &Path, folder: &str) -> BTreeMap<String, Picture> {
+/// name from its contents. Gives the path the site serves each at, such as
+/// `/icons/0a1b2c3d4e5f6071.png`, by its address; the ones that cannot be
+/// fetched or read are left out.
+pub(super) fn local_pictures(urls: &[String], out: &Path, folder: &str) -> BTreeMap<String, String> {
     let dir = out.join(folder);
     if urls.is_empty() || pictures_setting() == "skip" || std::fs::create_dir_all(&dir).is_err() {
         return BTreeMap::new();
@@ -252,8 +240,7 @@ pub(super) fn local_pictures(urls: &[String], out: &Path, folder: &str) -> BTree
         };
         let name = format!("{}.png", bloodbath_core::net::hex(&Sha256::digest(&png)[..8]));
         std::fs::write(dir.join(&name), &png).ok()?;
-        let path = format!("/{folder}/{name}");
-        Some((url.clone(), Picture { path, png }))
+        Some((url.clone(), format!("/{folder}/{name}")))
     });
     pictures.into_iter().filter_map(|p| p.ok().flatten()).collect()
 }

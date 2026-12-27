@@ -1,7 +1,6 @@
 //! What tests of several modules share.
 
 use crate::people::Contributor;
-use crate::pictures::Picture;
 use bloodbath_core::features::{Claim, State};
 use bloodbath_core::platform::Os;
 use bloodbath_core::registry::{Index, sample};
@@ -20,10 +19,7 @@ pub(super) fn thanks() -> Vec<Contributor> {
     vec![
         Contributor {
             login: "Squirreljetpack".into(),
-            avatar: Some(Picture {
-                path: "/avatars/0a1b2c3d4e5f6071.png".into(),
-                png: vec![1, 2, 3],
-            }),
+            avatar: Some("/avatars/0a1b2c3d4e5f6071.png".into()),
         },
         Contributor {
             login: "erkamyaman".into(),

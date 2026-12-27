@@ -10,7 +10,7 @@ use crate::data_files::{APPS_BADGE, api_files, apps_badge, llms};
 use crate::get_page::get_page;
 use crate::home::home;
 use crate::layout::{layout, with_script};
-use crate::people::{Faces, contributor_files, local_faces};
+use crate::people::{Faces, local_faces};
 use crate::pictures::{LOGO_NOTICES, local_icons, program_logos};
 use crate::static_files::{FILES, INSTALL_SH, stylesheet, versioned};
 use bloodbath_core::registry::Index;
@@ -82,9 +82,6 @@ pub(super) fn build(index: &Path, out: &Path, web: Option<&Path>) -> bloodbath_c
         let file = out.join(name);
         std::fs::create_dir_all(file.parent().expect("site files are in a folder"))?;
         std::fs::write(file, bytes)?;
-    }
-    for (name, svg) in contributor_files(&faces.thanks) {
-        std::fs::write(out.join(name), svg)?;
     }
     Ok(pages.len())
 }
