@@ -170,7 +170,7 @@ fn why_bloodbath() -> String {
             (
                 "search",
                 "Search by what you use",
-                "Type <code>jq</code>, <code>gzip</code> or <code>hugo</code>. Each match says whether it is a drop-in or similar, and what it can’t do yet."
+                "Type <code>jq</code>, <code>ripgrep</code> or <code>htop</code>. Each match says whether it is a drop-in or similar, and what it can’t do yet."
             ),
             (
                 "verified",
@@ -180,7 +180,7 @@ fn why_bloodbath() -> String {
             (
                 "transfuse",
                 "Transfuse your computer",
-                "Finds programs you already have that a Blood app can replace, and can make <code>jq</code> open rjq. Undo it any time."
+                "Finds programs you already have that a Blood app can replace, and can make <code>jq</code> open bjq. Undo it any time."
             ),
             (
                 "tools",
@@ -313,7 +313,7 @@ pub(super) fn home(index: &Index) -> String {
     body.push_str(&json_ld(graph));
     layout(
         "BloodBath: find and install Blood alternatives to the apps you use",
-        "Free, open-source app store for apps written in Blood. Find Blood alternatives to jq, gzip or Hugo, see what each may use, and install them.",
+        "Free, open-source app store for apps written in Blood. Find Blood alternatives to jq, ripgrep or htop, see what each may use, and install them.",
         "",
         &body,
     )
@@ -638,10 +638,9 @@ mod tests {
         assert!(html.contains(&format!(r#"<p class="safe">{SAFETY}</p>"#)));
     }
 
-    /// What the front page may not say of a catalog like ours: a few apps, all
-    /// for Linux, and nobody knows how popular each is.
+    /// What the front page may not say of a catalog like ours: a few apps, none
+    /// for Windows, and nobody knows how popular each is.
     #[test]
-    #[ignore = "registry/index.json has no apps yet"]
     fn the_front_page_of_our_own_index_claims_nothing_it_does_not_know() {
         let mut index = Index::parse(include_bytes!("../../../../../registry/index.json")).unwrap();
         for app in &mut index.apps {
@@ -651,19 +650,15 @@ mod tests {
         assert!(html.contains("Have a look at these") && !html.contains("Popular"));
         assert!(!html.contains("Most stars"));
         let shown = html.split(SEARCH_DATA).next().unwrap();
-        for gone in [
-            "for Windows",
-            "macOS",
-            "Mac ",
-            "brew",
-            "test-installed",
-            "winget",
-            "scoop",
-        ] {
+        for gone in ["for Windows", "brew", "test-installed", "winget", "scoop"] {
             assert!(!shown.contains(gone), "{gone}");
         }
         let chip = limited_chip(&index);
-        assert!(chip.contains(&chip_count(limited(&index))), "{chip}");
+        assert_eq!(
+            chip.contains(&chip_count(limited(&index))),
+            limited(&index) > 0,
+            "{chip}"
+        );
         assert!(html.contains(&chip));
         assert_eq!(feature_menu(&index), None, "limited access has a button of its own");
     }

@@ -501,7 +501,7 @@ pub(super) fn app_page(index: &Index, app: &App) -> String {
         breadcrumbs(&[("BloodBath", ""), (&m.name, &path)]),
     ]));
 
-    // The closest match names the page: "rjq: jq alternative written in Blood".
+    // The closest match names the page: "bjq: jq alternative written in Blood".
     let best = m
         .alternatives_to
         .iter()

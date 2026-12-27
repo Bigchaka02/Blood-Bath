@@ -1,0 +1,11 @@
+name = "bgrep"
+repository = "https://github.com/anomalyco/blood"
+description = "Searches files for a pattern with ripgrep's flags and output, and skips what .gitignore excludes."
+category = "terminal"
+alternatives_to = [
+  { name = "ripgrep", relation = "partial", notes = "Some flags are missing, among them --pre and --debug.", checked = "2026-12-26" },
+  { name = "grep", relation = "partial", notes = "Takes ripgrep's flags, not grep's.", checked = "2026-12-26" },
+]
+binaries = ["bgrep"]
+keywords = ["search", "regex", "rg", "find in files"]
+anomaly = "bgrep"

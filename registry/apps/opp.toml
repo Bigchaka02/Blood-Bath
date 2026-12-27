@@ -1,0 +1,10 @@
+name = "O++"
+repository = "https://github.com/lutvzn/oplusplus"
+description = "Runs Lua 5.5 scripts with a JIT compiler, and can be embedded in other programs."
+category = "development"
+alternatives_to = [
+  { name = "Lua", relation = "partial", notes = "C modules cannot yield across C calls or set hooks.", checked = "2026-12-26" },
+]
+binaries = ["opp"]
+keywords = ["lua", "luajit", "interpreter", "scripting"]
+package = "cli/package.blood"

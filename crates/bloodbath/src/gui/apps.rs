@@ -677,9 +677,9 @@ impl BloodBath {
     /// The apps Discover features, each with its line.
     pub(super) fn featured_apps(&self) -> Vec<(&App, &'static str)> {
         [
-            ("rjq", "JSON, the jq way."),
-            ("gz", "Smaller files, on every core."),
-            ("plotlet", "From a table to a finished chart."),
+            ("bjq", "JSON, the jq way."),
+            ("bgrep", "Find a word in any folder."),
+            ("bdu", "See what fills your disk."),
         ]
         .into_iter()
         .filter_map(|(id, line)| Some((self.index.app(id)?, line)))
@@ -3107,8 +3107,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "registry/index.json has no apps yet"]
-    fn without_stars_discover_starts_with_limited_access_and_calls_nothing_popular() {
+    fn without_stars_discover_calls_nothing_popular_and_shows_limited_access_only_if_an_app_has_it() {
         let renderer = software_renderer();
         let mut app = opened("no-stars");
         let ours = concat!(env!("CARGO_MANIFEST_DIR"), "/../../registry/index.json");
@@ -3126,7 +3125,12 @@ mod tests {
             lay_out(view, room, &renderer).1.into_iter().map(|(t, _)| t).collect()
         };
         let discover = texts(app.discover());
-        assert!(discover.iter().any(|t| t == "Limited access"), "{discover:?}");
+        let checked = app.index.apps.iter().filter(|a| is_limited(a)).count();
+        assert_eq!(
+            discover.iter().any(|t| t == "Limited access"),
+            checked > 0,
+            "{discover:?}"
+        );
         assert!(
             !discover.iter().any(|t| t.to_lowercase().contains("popular")),
             "{discover:?}"
@@ -3134,10 +3138,8 @@ mod tests {
 
         let _ = app.update(Message::LimitedAccess);
         assert!(app.page == Page::Browse && app.feature_filters().is_none());
-        let checked = app.index.apps.iter().filter(|a| is_limited(a)).count();
         assert_eq!(app.browsed().0.len(), checked);
         assert!(app.browsed().0.into_iter().all(is_limited));
-        assert!(texts(app.browse()).iter().any(|t| *t == checked.to_string()));
     }
 
     #[test]

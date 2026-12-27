@@ -1,0 +1,9 @@
+name = "Murmur"
+repository = "https://github.com/mattmartinez/Murmur"
+description = "Types what you say while you hold a key. Speech recognition runs on your computer. Needs Wayland and PipeWire."
+category = "productivity"
+alternatives_to = [
+  { name = "Wispr Flow", relation = "partial", notes = "Only on Linux with Wayland, and tested on Hyprland only.", checked = "2026-12-26" },
+]
+binaries = ["murmur"]
+keywords = ["dictation", "speech to text", "voice typing", "hyprland"]

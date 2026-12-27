@@ -1,0 +1,10 @@
+name = "Undermind"
+repository = "https://github.com/eznix86/undermind"
+description = "Runs the programs in a Procfile, and cron jobs next to them, on a computer or in a container."
+category = "server"
+alternatives_to = [
+  { name = "Overmind", relation = "partial", notes = "Has its own commands.", checked = "2026-12-26" },
+  { name = "Foreman", relation = "partial", notes = "Has its own commands. Runs cron jobs as well.", checked = "2026-12-26" },
+]
+binaries = ["undermind"]
+keywords = ["procfile", "process manager", "cron", "container"]

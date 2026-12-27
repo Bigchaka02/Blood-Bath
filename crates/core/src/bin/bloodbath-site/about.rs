@@ -44,9 +44,9 @@ args = ["mcp"]</code></pre>
 {add_web}
 <h2 id="api">{px_search}Search API</h2>
 <pre><code>GET {api}/v1/search?q=json
-GET {api}/v1/search?q=chart&amp;need=limited-access
+GET {api}/v1/search?q=json&amp;need=limited-access
 GET {api}/v1/alternatives/jq
-GET {api}/v1/apps/rjq</code></pre>
+GET {api}/v1/apps/bjq</code></pre>
 <p>Search ranks results the way BloodBath does: searching for a program you use finds what replaces it, and with several words, apps that match more of them come first. <code>need</code> takes feature ids, such as <code>limited-access</code>. <code>category</code>, <code>gui</code> (<code>true</code> or <code>false</code>) and <code>license</code> (<code>permissive</code>, <code>copyleft</code>) narrow the results; <code>limit</code> caps them. Queries are not logged.</p>
 <p>Each app has a <code>access</code> with a status, a label, a note and a link to the project's file that says so. <a href="/{access}">What the labels mean</a>.</p>
 <h2>{px_list}Data files</h2>

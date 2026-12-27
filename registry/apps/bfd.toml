@@ -1,0 +1,11 @@
+name = "bfd"
+repository = "https://github.com/anomalyco/blood"
+description = "Finds files by name, with fd's options."
+category = "terminal"
+alternatives_to = [
+  "fd",
+  { name = "find", relation = "partial", notes = "Takes fd's simpler options, not find's.", checked = "2026-12-26" },
+]
+binaries = ["bfd"]
+keywords = ["find files", "search", "fdfind"]
+anomaly = "bfd"

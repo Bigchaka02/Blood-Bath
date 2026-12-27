@@ -15,7 +15,7 @@
       "get": {
         "operationId": "searchApps",
         "summary": "Search applications, or what they replace",
-        "description": "Searching for a program you use (\"jq\", \"gzip\", \"Hugo\") finds the Blood applications that replace it, with `alternative_to` set. Names, program names, categories and words from descriptions also match. Ranked the same way as `bloodbath search`. Words that name a feature (\"limited access\", \"vi mode\") rank apps known to have it higher and apps known to lack it lower, and words that ask to leave one out (\"without ai\") rank apps known to have it lower. Words leave no app out. `need` is strict: only apps known to have every needed feature, at least in part, are kept. A feature no claim speaks of for an app is unknown, never a no.",
+        "description": "Searching for a program you use (\"jq\", \"ripgrep\", \"htop\") finds the Blood applications that replace it, with `alternative_to` set. Names, program names, categories and words from descriptions also match. Ranked the same way as `bloodbath search`. Words that name a feature (\"limited access\", \"vi mode\") rank apps known to have it higher and apps known to lack it lower, and words that ask to leave one out (\"without ai\") rank apps known to have it lower. Words leave no app out. `need` is strict: only apps known to have every needed feature, at least in part, are kept. A feature no claim speaks of for an app is unknown, never a no.",
         "parameters": [
           { "name": "q", "in": "query", "description": "A program to replace, an app name or keywords. Required unless `need` is given.", "schema": { "type": "string", "maxLength": 200 }, "example": "jq" },
           { "name": "os", "in": "query", "description": "Rank apps that run on this system higher, and read feature claims for it. BloodBath lists Blood programs for Linux and macOS.", "schema": { "$ref": "#/components/schemas/Os" } },
@@ -43,7 +43,7 @@
       "get": {
         "operationId": "getApp",
         "summary": "One application with its release files",
-        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "example": "rjq" }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "example": "bjq" }],
         "responses": {
           "200": { "description": "The application.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AppDetail" } } } },
           "404": { "$ref": "#/components/responses/Error" }
@@ -54,7 +54,7 @@
       "get": {
         "operationId": "findAlternatives",
         "summary": "Blood applications that replace a program",
-        "description": "`program` is a name, id or alias of a program in incumbents.json, such as `jq`, `Mermaid CLI` or `gunzip`. For anything else, use /v1/search.",
+        "description": "`program` is a name, id or alias of a program in incumbents.json, such as `jq`, `Claude Code` or `rg`. For anything else, use /v1/search.",
         "parameters": [{ "name": "program", "in": "path", "required": true, "schema": { "type": "string" }, "example": "jq" }],
         "responses": {
           "200": { "description": "The program and its alternatives, best first.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Incumbent" } } } },
@@ -83,7 +83,7 @@
         "summary": "How search reads words as features",
         "description": "Reads the words by the ids, names and aliases in features.json, without searching. Deterministic: no other service is asked. A query that is exactly a program's name (\"mermaid cli\", \"gzip\") names no features.",
         "parameters": [
-          { "name": "q", "in": "query", "description": "The words to read. Required unless `text` is given. Empty gives empty lists.", "schema": { "type": "string", "maxLength": 200 }, "example": "chart tool with limited access" },
+          { "name": "q", "in": "query", "description": "The words to read. Required unless `text` is given. Empty gives empty lists.", "schema": { "type": "string", "maxLength": 200 }, "example": "json tool with limited access" },
           { "name": "text", "in": "query", "description": "Another name for `q`, used when `q` is not given.", "schema": { "type": "string", "maxLength": 200 } }
         ],
         "responses": {
@@ -99,7 +99,7 @@
         "summary": "Apps side by side on features",
         "description": "Each cell has the app's state for the feature and where that claim comes from. A null state means unknown: no claim yet, not that the app lacks it. Without `features`, compares every feature any of the apps has a claim for.",
         "parameters": [
-          { "name": "apps", "in": "query", "required": true, "description": "BloodBath ids, comma separated or repeated.", "style": "form", "explode": false, "schema": { "type": "array", "minItems": 2, "maxItems": 8, "items": { "type": "string", "maxLength": 200 } }, "example": ["plotlet", "blood-plot"] },
+          { "name": "apps", "in": "query", "required": true, "description": "BloodBath ids, comma separated or repeated.", "style": "form", "explode": false, "schema": { "type": "array", "minItems": 2, "maxItems": 8, "items": { "type": "string", "maxLength": 200 } }, "example": ["bjq", "uq"] },
           { "name": "features", "in": "query", "description": "Feature ids, names or aliases, comma separated or repeated.", "style": "form", "explode": false, "schema": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 200 } } }
         ],
         "responses": {

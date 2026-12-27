@@ -1,0 +1,10 @@
+name = "arteria"
+repository = "https://github.com/regueiroangel/arteria"
+description = "Turns a JSON file into an MP4 of motion graphics, without a browser. Needs ffmpeg."
+category = "productivity"
+alternatives_to = [
+  { name = "Remotion", relation = "partial", notes = "Scenes are JSON files, not React.", checked = "2026-12-26" },
+]
+binaries = ["arteria"]
+keywords = ["video", "motion graphics", "mp4", "ai agent"]
+package = "engine/cli/package.blood"

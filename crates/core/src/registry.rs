@@ -78,7 +78,7 @@ pub fn cache_sample(paths: &Paths) {
 
 /// Popular swaps the app and the website show first, by incumbent id. Each
 /// shows only if the registry still lists an alternative for it.
-pub const FEATURED: [&str; 4] = ["jq", "gzip", "hugo", "mermaid-cli"];
+pub const FEATURED: [&str; 4] = ["jq", "ripgrep", "ncdu", "top"];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Index {
@@ -1036,7 +1036,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "registry/index.json has no apps yet"]
     fn bundled_index_has_apps() {
         assert!(!Index::parse(bundled().as_bytes()).unwrap().apps.is_empty());
     }

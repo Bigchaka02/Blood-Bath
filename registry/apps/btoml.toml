@@ -1,0 +1,7 @@
+name = "btoml"
+repository = "https://github.com/anomalyco/blood"
+description = "Reads, checks, edits and formats TOML files, and keeps their comments."
+category = "terminal"
+binaries = ["btoml"]
+keywords = ["toml", "config", "cargo.toml"]
+anomaly = "btoml"

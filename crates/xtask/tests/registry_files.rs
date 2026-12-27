@@ -227,7 +227,7 @@ fn the_first_pull_request_compares_with_the_committed_index() {
     };
     commit(&[("README.md", "x\n")]);
     commit(&[
-        ("registry/apps/gz.toml", "x\n"),
+        ("registry/apps/bjq.toml", "x\n"),
         ("registry/index.json", "committed\n"),
         ("crates/core/src/lib.rs", "x\n"),
     ]);
@@ -237,7 +237,7 @@ fn the_first_pull_request_compares_with_the_committed_index() {
         release.read("store.cargo").unwrap()
     };
     let partials = args("Check partial alternatives against the template");
-    assert!(partials.ends_with("/temp/base/registry registry gz\n"), "{partials}");
+    assert!(partials.ends_with("/temp/base/registry registry bjq\n"), "{partials}");
     let build = args("Resolve changed manifests");
     assert!(
         build.ends_with("build registry index.json previous.json --sample 40\n"),
@@ -256,12 +256,12 @@ fn the_first_pull_request_compares_with_the_committed_index() {
 fn a_first_build_says_what_waits_and_publishes_no_empty_index() {
     let release = Release::new("summary", &[]);
     std::fs::write(release.0.join("work/index.json"), r#"{"apps":[]}"#).unwrap();
-    std::fs::write(release.0.join("work/waiting.md"), "- gz: v1 waits\n").unwrap();
+    std::fs::write(release.0.join("work/waiting.md"), "- bjq: v1 waits\n").unwrap();
     assert!(release.run(&shell_of("registry.yml", "Write the summary"), NEVER, &[]));
     assert_eq!(release.read("output").as_deref(), Some("apps=0\n"));
     let summary = release.read("summary").unwrap();
     assert!(
-        summary.contains("It is not published.") && summary.contains("- gz: v1 waits\n"),
+        summary.contains("It is not published.") && summary.contains("- bjq: v1 waits\n"),
         "{summary}"
     );
 }

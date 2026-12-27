@@ -1,0 +1,7 @@
+name = "Computer Use for Blood"
+repository = "https://github.com/robzilla1738/blood-computer-use"
+description = "Lets an AI agent use the apps on a Mac in the background while you keep working. Needs macOS 15."
+category = "development"
+binaries = ["computer-use"]
+keywords = ["ai agent", "mcp", "automation", "accessibility"]
+package = "cli/package.blood"

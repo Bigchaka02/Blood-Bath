@@ -1,0 +1,11 @@
+name = "bdiff"
+repository = "https://github.com/anomalyco/blood"
+description = "Compares files and folders, writes unified patches and applies them to one file."
+category = "development"
+alternatives_to = [
+  { name = "diff", relation = "partial", notes = "Has the common options only.", checked = "2026-12-26" },
+  { name = "patch", relation = "partial", notes = "Applies a patch to one file at a time.", checked = "2026-12-26" },
+]
+binaries = ["bdiff"]
+keywords = ["compare files", "unified diff"]
+anomaly = "bdiff"

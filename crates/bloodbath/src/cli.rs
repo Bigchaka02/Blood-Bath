@@ -50,7 +50,7 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// Search applications, or what they replace ("jq", "gzip").
+    /// Search applications, or what they replace ("jq", "ripgrep").
     Search {
         query: Vec<String>,
         /// Print the results as JSON, for scripts and AI agents.
@@ -81,7 +81,7 @@ pub enum Command {
         #[arg(long)]
         include_unknown: bool,
     },
-    /// Show how search reads words as features ("chart tool with limited access").
+    /// Show how search reads words as features ("json tool with limited access").
     Resolve {
         words: Vec<String>,
         /// Print the reading as JSON, for scripts and AI agents.
@@ -123,7 +123,7 @@ pub enum Command {
         yes: bool,
     },
     /// Install an application and let it take over the old program's name in
-    /// your terminals ("bloodbath replace rjq" makes `jq` open rjq).
+    /// your terminals ("bloodbath replace bjq" makes `jq` open bjq).
     Replace {
         app: String,
         /// Make the old name stop working instead of opening the new app.

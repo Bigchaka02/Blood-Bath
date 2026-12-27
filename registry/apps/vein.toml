@@ -1,0 +1,10 @@
+name = "Vein"
+repository = "https://github.com/ferdiunal/vein"
+description = "Fetches web pages and prints them as text, Markdown, links or JSON. Runs no scripts by itself. Needs OpenSSL 3."
+category = "development"
+alternatives_to = [
+  { name = "curl", relation = "partial", notes = "Reads pages, with CSS selectors, but does not send files or speak other protocols.", checked = "2026-12-26" },
+]
+binaries = ["vein"]
+keywords = ["headless browser", "web scraping", "markdown", "mcp"]
+package = "apps/vein/package.blood"

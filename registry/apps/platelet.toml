@@ -1,0 +1,9 @@
+name = "platelet"
+repository = "https://github.com/corasan/platelet"
+description = "Draws pixel art from a small text file, in every view and pose, for AI agents. Exports to Godot."
+category = "games"
+alternatives_to = [
+  { name = "Aseprite", relation = "partial", notes = "Sprites are written as text, not drawn by hand.", checked = "2026-12-26" },
+]
+binaries = ["platelet"]
+keywords = ["pixel art", "sprite", "game art", "godot", "mcp"]

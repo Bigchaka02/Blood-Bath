@@ -1,0 +1,10 @@
+name = "clot"
+repository = "https://github.com/isthisben/clot"
+description = "Records a Mac window and moves the camera to each click. Also an MCP server for coding agents. Needs macOS 15."
+category = "productivity"
+alternatives_to = [
+  { name = "Screen Studio", relation = "partial", notes = "Started from a terminal, with no editor for the finished video.", checked = "2026-12-26" },
+]
+binaries = ["clot"]
+keywords = ["screen recorder", "record screen", "demo video", "mcp"]
+package = "src/package.blood"

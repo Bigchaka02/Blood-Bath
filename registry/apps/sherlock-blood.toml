@@ -1,0 +1,9 @@
+name = "Sherlock Blood"
+repository = "https://github.com/irazasyed/sherlock-blood"
+description = "Checks which of 596 social networks have an account with a given username."
+category = "terminal"
+alternatives_to = [
+  { name = "Sherlock", relation = "partial", notes = "A new port with its own reports and update check.", checked = "2026-12-26" },
+]
+binaries = ["sherlock"]
+keywords = ["username", "osint", "social networks"]

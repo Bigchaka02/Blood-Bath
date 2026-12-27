@@ -20,8 +20,8 @@ pub fn run(bloodbath: &Path) -> Result {
     // the compatibility workflow does that on a machine of its own.
     step("search");
     check(
-        stdout(&mut ry(&["search", "jq"]))?.contains("rjq"),
-        "search does not find rjq",
+        stdout(&mut ry(&["search", "jq"]))?.contains("bjq"),
+        "search does not find bjq",
     )?;
     if OS != "linux" {
         println!("\nThe apps installed here are for Linux, so there is nothing to install on {OS}.");
@@ -29,29 +29,34 @@ pub fn run(bloodbath: &Path) -> Result {
     }
 
     step("archive with one program");
-    status(&mut ry(&["install", "rjq", "--yes"]))?;
-    let rjq = dirs.bin.join("rjq");
-    check(is_executable(&rjq), "rjq is not in the bin directory")?;
-    check(stdout(&mut ry(&["list"]))?.contains("rjq"), "rjq is not listed")?;
+    status(&mut ry(&["install", "uq", "--yes"]))?;
+    let uq = dirs.bin.join("uq");
+    check(is_executable(&uq), "uq is not in the bin directory")?;
+    check(stdout(&mut ry(&["list"]))?.contains("uq"), "uq is not listed")?;
 
     step("update");
-    let receipt = dirs.data.join("receipts").join("rjq.toml");
+    let receipt = dirs.data.join("receipts").join("uq.toml");
     write(&receipt, &with_version(&read(&receipt)?, "0.0.1"))?;
-    status(&mut ry(&["update", "rjq", "--yes"]))?;
-    check(is_executable(&rjq), "rjq is gone after the update")?;
+    status(&mut ry(&["update", "uq", "--yes"]))?;
+    check(is_executable(&uq), "uq is gone after the update")?;
     check(
         !read(&receipt)?.contains("\"0.0.1\""),
         "the update did not change the version",
     )?;
 
     step("bare program");
-    status(&mut ry(&["install", "gz", "--yes"]))?;
-    let gz = dirs.bin.join("gz");
-    check(is_executable(&gz), "gz is not in the bin directory")?;
+    status(&mut ry(&["install", "undermind", "--yes"]))?;
+    let undermind = dirs.bin.join("undermind");
+    check(is_executable(&undermind), "undermind is not in the bin directory")?;
+
+    step("tool from Anomaly's own release feed");
+    status(&mut ry(&["install", "bsort", "--yes"]))?;
+    let bsort = dirs.bin.join("bsort");
+    check(is_executable(&bsort), "bsort is not in the bin directory")?;
 
     step("windowed app");
-    status(&mut ry(&["install", "mojian", "--yes"]))?;
-    let desktop_entry = dirs.menu.join("bloodbath-mojian.desktop");
+    status(&mut ry(&["install", "coven", "--yes"]))?;
+    let desktop_entry = dirs.menu.join("bloodbath-coven.desktop");
     check(desktop_entry.is_file(), "no launcher")?;
     if find_in_path("desktop-file-validate").is_some() {
         status(Command::new("desktop-file-validate").arg(&desktop_entry))?;
@@ -66,25 +71,26 @@ pub fn run(bloodbath: &Path) -> Result {
 
     if in_ci() {
         step("replace and restore");
-        // gz, though it only covers a part of gzip: every Linux has gzip, not every one has jq.
+        // bsort, though it only covers a part of sort: every Linux has sort, not every one has jq.
         touch(&home()?.join(".bashrc"))?;
         let bash = find_in_path("bash").ok_or("bash is not on PATH")?;
-        status(ry(&["replace", "gz", "--yes"]).env("SHELL", &bash))?;
-        check(gzip_opens(&gz), "gzip does not open gz")?;
-        status(ry(&["restore", "gz"]).env("SHELL", &bash))?;
-        check(!gzip_opens(&gz), "gzip was not given back")?;
+        status(ry(&["replace", "bsort", "--yes"]).env("SHELL", &bash))?;
+        check(sort_opens(&bsort), "sort does not open bsort")?;
+        status(ry(&["restore", "bsort"]).env("SHELL", &bash))?;
+        check(!sort_opens(&bsort), "sort was not given back")?;
     }
 
     step("uninstall");
-    for app in ["rjq", "gz", "mojian"] {
+    for app in ["uq", "undermind", "bsort", "coven"] {
         status(&mut ry(&["uninstall", app, "--yes"]))?;
     }
     let leftovers = [
-        rjq,
-        gz,
+        uq,
+        undermind,
+        bsort,
         desktop_entry,
-        dirs.data.join("apps").join("rjq"),
-        dirs.data.join("apps").join("mojian"),
+        dirs.data.join("apps").join("uq"),
+        dirs.data.join("apps").join("coven"),
         receipt,
     ];
     for left in leftovers {
@@ -96,7 +102,7 @@ pub fn run(bloodbath: &Path) -> Result {
 
     step("transfuse");
     let found = stdout(&mut ry(&["transfuse"]))?;
-    check(contains_ci(&found, "gzip"), "transfuse finds nothing")?;
+    check(contains_ci(&found, "bsort"), "transfuse finds nothing")?;
 
     step("output that nobody reads to the end");
     close_after_lines(&mut ry(&["transfuse"]), 0)?;
@@ -174,13 +180,13 @@ fn close_after_lines(command: &mut Command, lines: usize) -> Result {
     )
 }
 
-/// What a new Bash would run for `gzip`, without running it.
-fn gzip_opens(gz: &Path) -> bool {
+/// What a new Bash would run for `sort`, without running it.
+fn sort_opens(bsort: &Path) -> bool {
     Command::new("bash")
-        .args(["-ic", "type gzip"])
+        .args(["-ic", "type sort"])
         .stderr(Stdio::null())
         .output()
-        .is_ok_and(|out| String::from_utf8_lossy(&out.stdout).contains(&*gz.to_string_lossy()))
+        .is_ok_and(|out| String::from_utf8_lossy(&out.stdout).contains(&*bsort.to_string_lossy()))
 }
 
 fn with_version(receipt: &str, version: &str) -> String {

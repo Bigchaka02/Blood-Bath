@@ -1,0 +1,11 @@
+name = "Coven"
+repository = "https://github.com/datagutt/coven"
+description = "Twitch, Kick and YouTube chat in one window, with tabs, emotes and moderation. An early version."
+category = "social"
+alternatives_to = [
+  { name = "Chatterino", relation = "partial", notes = "Shows Kick and YouTube chat too. The Linux app is new.", checked = "2026-12-26" },
+]
+binaries = ["coven"]
+gui = true
+keywords = ["twitch", "kick", "youtube", "live chat", "stream"]
+package = "client/package.blood"

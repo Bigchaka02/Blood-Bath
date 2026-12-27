@@ -1,0 +1,11 @@
+name = "bloodmotion"
+repository = "https://github.com/bikinmotion/bloodmotion"
+description = "Renders a web page's animations to MP4, WebM, MOV or GIF without a browser. Needs ffmpeg."
+category = "productivity"
+alternatives_to = [
+  { name = "HyperFrames", relation = "partial", notes = "Draws a page with its own engine; `bloodmotion check` lists what that cannot draw.", checked = "2026-12-26" },
+  { name = "Remotion", relation = "partial", notes = "Scenes are web pages, not React.", checked = "2026-12-26" },
+]
+binaries = ["bloodmotion"]
+keywords = ["video", "html to video", "gsap", "motion graphics"]
+package = "app/package.blood"
