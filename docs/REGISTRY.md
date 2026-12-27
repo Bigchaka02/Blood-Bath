@@ -2,7 +2,7 @@
 
 The registry is the list of applications behind BloodBath: each one, the programs it replaces and how to install it. It is kept in this repository and changed through pull requests.
 
-Nothing is published yet. The repository holds the first 13 apps. Their index was made by hand, without GitHub's API, and the first Registry run replaces it.
+Nothing is published yet, and the first catalogue is in progress.
 
 ```
 registry/apps/*.toml ──▶ Registry workflow ──▶ index.json ──▶ BloodBath app and command line
@@ -13,11 +13,11 @@ registry/apps/*.toml ──▶ Registry workflow ──▶ index.json ──▶ 
 | Path | What it holds |
 |---|---|
 | `registry/apps` | One manifest per application |
-| `registry/claims` | What an application can do, and whether its release was [proved](../CONTRIBUTING.md#proof-status), with the project's words |
+| `registry/claims` | What an application can do, with the project's words |
 | `registry/features.toml` | The features claims can name |
 | `registry/incumbents.toml` | The programs that applications replace |
 | `registry/security.toml` | Pulled releases and accepted upstream changes |
-| `registry/index.json` | The index built into the program |
+| `registry/index.json` | The index built into a build from source |
 
 ## Manifests
 
@@ -30,7 +30,7 @@ alternatives_to = ["jq"]
 category = "terminal"
 ```
 
-Description, license, releases and download files come from GitHub. Every field is in the [manifest reference](../CONTRIBUTING.md#manifest-reference), and [Add an app](../CONTRIBUTING.md#add-an-app) has the rules.
+Description, license, releases and download files come from GitHub. Anomaly's own tools take their release from Anomaly's feed. Every field is in the [manifest reference](../CONTRIBUTING.md#manifest-reference), and [Add an app](../CONTRIBUTING.md#add-an-app) has the rules.
 
 ## What is checked
 
@@ -38,25 +38,25 @@ Manifests are data only: unknown fields are rejected and there is no field for s
 
 - the repository exists and has an open-source license,
 - the newest release has a file for it, and file matching is unambiguous,
-- the Linux x86-64 download has at least one program [compiled by Blood](HOW-IT-WORKS.md#compiled-by-blood),
-- claims are well formed. A proof claim names its release and quotes the project.
+- at least one download for Linux x86-64, Linux ARM64 or an Apple silicon Mac has a program [compiled by Blood](HOW-IT-WORKS.md#compiled-by-blood),
+- claims are well formed.
 
 A pull request that adds an app also goes through the [New app check](../CONTRIBUTING.md#how-a-new-app-is-checked). For what happens after an app is accepted, see the [security model](HOW-IT-WORKS.md#security).
 
 ## In the index
 
-For each application the index stores what was found in its Linux x86-64 download: the file's name and, for each program, `native`, `mixed` or neither. The language share, crate name and RustSec advisories that Rustyard's index carries are gone.
+For each application the index stores what was found in each system's download: the file's name and, for each program, whether Blood compiled it. It also stores what the project's `package.blood` says the app [may use](../CONTRIBUTING.md#what-an-app-may-use). The language share, crate name and RustSec advisories that Rustyard's index carries are gone.
 
 ## Commands
 
 ```bash
 bloodbath-registry validate registry          # offline: manifests, features, claims
-bloodbath-registry check registry [<id>...]   # also GitHub and the download; lists out-of-date proof claims
+bloodbath-registry check registry [<id>...]   # also GitHub and the downloads
 bloodbath-registry inspect <file>             # offline: did Blood compile this program or archive?
-bloodbath-registry build <registry-dir> <out.json> [--publish]   # makes the index; also writes stale-claims.md
+bloodbath-registry build <registry-dir> <out.json> [--publish]   # makes the index
 ```
 
-Run them as `cargo run -p bloodbath-core --bin bloodbath-registry -- <command>`. `check` uses `GITHUB_TOKEN` if set. `build` asks VirusTotal about new releases with `VIRUSTOTAL_API_KEY`; with `--publish` it fails without the key.
+Run them as `cargo run -p bloodbath-core --bin bloodbath-registry -- <command>`. `check` uses `GITHUB_TOKEN` if set and does not ask VirusTotal. `build` asks VirusTotal about new releases with `VIRUSTOTAL_API_KEY`; with `--publish` it fails without the key.
 
 ## Reading the registry
 

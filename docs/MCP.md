@@ -61,9 +61,9 @@ A read-only server at `/mcp` on the API, not deployed yet. `https://api.bloodbat
 
 It runs on the same Cloudflare Worker as the [REST API](API.md).
 
-## Blood and proofs
+## Blood and access
 
-App records carry `blood` (`native`, `mixed`, `partly` or `null`) and `proof` (`status`, `label`, `note`, `evidence`, `quote`; `null` for libraries and frameworks), as in the [REST API](API.md#blood-and-proof-fields). `quote` holds the project's words about the offered release, or `null`. `unknown` is not the same as `skipped`, and BloodBath does not check proofs itself. Both servers tell agents to pass on the label and note as they are. An install plan shows the proof note unless the status is `checked`. The local server refuses to install a Blood app on a processor older than x86-64-v3.
+App records carry `blood` (`all`, `partly` or `null`) and `access` (`status`, `label`, `note`, `evidence`; `null` for libraries and frameworks), as in the [REST API](API.md#blood-and-access-fields). Both servers tell agents to pass on the label and note as they are: full access is common, and unknown is not the same as full. The label is what the project's `package.blood` says; BloodBath has not repeated the compiler's check, and it is not a sandbox. An install plan shows the note unless the status is `limited`. On a processor older than x86-64-v3 the plan carries [a warning](HOW-IT-WORKS.md#processor).
 
 ## Features
 
@@ -71,10 +71,10 @@ Both servers search and compare apps by feature, the same way. Turning words int
 
 - `resolve_features` shows how the user's words read: `features` they name, `without` for features they ask to leave out ("without ai"), and `other_words`. Empty `text` gives empty lists. A query that is exactly a program's name names no features.
 - In a search, words that name a feature already rank apps: those known to have it higher, and those known to lack it or only planning it lower. `features.read` lists them. Features the words ask to leave out are in `features.read_without`, and apps known to have them rank lower. Neither leaves an app out.
-- `need` is strict: only apps known to have every needed feature, at least in part, are listed. For `proofs-checked`, in part is not enough. Both servers tell agents to put feature words in `query` and use `need` only when the user insists. `without` leaves out apps known to have a feature. Both take ids, names or aliases as a JSON array, at most 10 each, and cannot name the same feature. `query` may be empty when `need` is given.
+- `need` is strict: only apps known to have every needed feature, at least in part, are listed. For `limited-access`, in part is not enough. Both servers tell agents to put feature words in `query` and use `need` only when the user insists. `without` leaves out apps known to have a feature. Both take ids, names or aliases as a JSON array, at most 10 each, and cannot name the same feature. `query` may be empty when `need` is given.
 - An app with no claim yet for a needed feature is unknown, not missing. It is left out and counted in `features.unknown_left_out`, and with `include_unknown: true` it is listed after the others.
 - Each result has `coverage` when features were asked for: the ids it `has`, has `partly`, `lacks`, has `planned`, or that are `unknown`. The local server reads claims for this computer's system, the remote one for `os` when it is given.
-- `compare_apps` takes up to 30 `features`, or compares every feature any of the apps has a claim for. A `null` state means unknown. Each cell's `evidence` quotes the project's own page, and `checked` is `null` until a person has checked the claim.
+- `compare_apps` takes up to 30 `features`, or compares every feature any of the apps has a claim for. A `null` state means unknown. Each cell's `evidence` links the project's own page, and `checked` is `null` until a person has checked the claim.
 - `need`, `without`, `apps` and `features` are JSON arrays of strings. Blank items are dropped before counting. Both servers refuse a bare string, and `compare_apps` with fewer than 2 different apps, with a JSON-RPC error (-32602).
 - A name that is not a feature is refused with the closest ids. The local server answers with a JSON-RPC error (-32602); the remote server returns a tool result with `isError`.
 

@@ -1,16 +1,14 @@
 # Install and update BloodBath
 
-Nothing is published yet. There are no downloads, no packages, no install script, no website and nothing is signed. The only way to get BloodBath today is to build it from source.
+Nothing is published yet. There are no downloads, no packages, no website, nothing for the install script to fetch and nothing is signed. The only way to get BloodBath today is to build it from source.
 
 ## From source
 
-You need Linux on x86-64, Rust 1.89 or later and git. On Windows, use WSL2.
-
-This way works before and after the launch's first merge, because it names the `develop` branch:
+BloodBath is for Linux x86-64, Linux ARM64 and Macs with Apple silicon; on Windows, use WSL2. You need Rust 1.89 or later and git.
 
 ```bash
-sudo apt install libxkbcommon-dev libwayland-dev   # Debian and Ubuntu; other systems name them differently
-git clone --branch develop https://github.com/Bigchaka02/Blood-Bath
+sudo apt install libxkbcommon-dev libwayland-dev   # Linux only: Debian and Ubuntu; other systems name them differently
+git clone https://github.com/Bigchaka02/Blood-Bath
 cd Blood-Bath
 cargo build --release --locked -p bloodbath
 ```
@@ -21,23 +19,22 @@ For the command line only, for terminals, servers and containers, leave out the 
 cargo build --release --locked -p bloodbath --no-default-features
 ```
 
-It needs `develop` to be on GitHub, which it is not yet. Until then, build in the copy of the code you have. While the repository is private, you also need access to it.
+The code reaches `main` only with the first merge ([launch guide, stage 1](guides/launch.md#1-put-the-code-on-main)). Until then, build in the copy of the code you have. The website shows a shorter command, `cargo install --locked --git https://github.com/Bigchaka02/Blood-Bath bloodbath`, which also builds `main`.
 
-The website shows a shorter command, `cargo install --locked --git https://github.com/Bigchaka02/Blood-Bath bloodbath`. It builds the `main` branch, which has the code only **after** the first merge ([launch guide, stage 1](guides/launch.md#1-put-the-code-on-main)).
+The program is `target/release/bloodbath`. Copy it to a folder on your PATH if you like. On Linux the window needs X11 or Wayland.
 
-The program is `target/release/bloodbath`. Copy it to a folder on your PATH if you like. The window needs X11 or Wayland.
+A build from source carries the committed `registry/index.json`. No catalogue is published online yet.
 
-A first catalogue of 13 apps is built into the program. No catalogue is published online yet.
-
-Blood programs themselves need an x86-64-v3 processor (AVX2). BloodBath refuses to install one on an older processor.
+On an x86-64 processor without AVX2, BloodBath [warns](HOW-IT-WORKS.md#processor) that a Blood program may not run.
 
 ## Releases
 
 | System | Plan |
 |---|---|
 | Linux x86-64 | First release |
-| Windows | Through WSL2, using the Linux release |
-| macOS | Later, if at all |
+| Linux ARM64 | First release |
+| Mac with Apple silicon | First release, unsigned |
+| Windows | Through WSL2, using a Linux release |
 
 ## Updates
 

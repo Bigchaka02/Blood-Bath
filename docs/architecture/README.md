@@ -1,6 +1,6 @@
 # Architecture
 
-One Rust workspace, forked from [Rustyard](https://github.com/rustyardorg/rustyard). The registry tool turns manifests into one index file. The app, the command line, the website and the API all read that file and share the same code to search it.
+One Rust workspace, forked from [RattleYard](https://github.com/Bigchaka02/RattleYard), itself a fork of [Rustyard](https://github.com/rustyardorg/rustyard). The registry tool turns manifests into one index file. The app, the command line, the website and the API all read that file and share the same code to search it.
 
 ## Crates
 
@@ -20,6 +20,7 @@ One Rust workspace, forked from [Rustyard](https://github.com/rustyardorg/rustya
 flowchart LR
   M["registry/apps and claims"] --> B["bloodbath-registry build"]
   G["GitHub: repository, release, files"] --> B
+  F["Anomaly's release feed"] --> B
   B --> I["index.json"]
   I --> C["app and command line"]
   I --> S["website and data files"]
@@ -29,13 +30,13 @@ flowchart LR
   X --> R["receipt"]
 ```
 
-Nothing is published yet, so the arrows from GitHub to the index and from the index outward describe what happens once it is.
+Nothing is published yet, so the arrows into the index and from the index outward describe what happens once it is.
 
 | Stage | What happens | Code |
 |---|---|---|
 | Read the manifest | Parsed and validated. Unknown fields are refused. Claims are checked against `features.toml` | `core`: `manifest.rs`, `features.rs` |
-| Look it up | Repository, license, funding, newest release, and which file each platform gets | `bloodbath-registry`: `resolve.rs`, `release_files.rs`, `assets.rs` |
-| Check it is Blood | The Linux x86-64 file is downloaded and its programs are read, not run | `bloodbath-registry/compiled.rs`, `core/blood.rs` |
+| Look it up | Repository, license, funding, newest release, which file each platform gets, and the project's `package.blood` | `bloodbath-registry`: `resolve.rs`, `release_files.rs`; `core`: `assets.rs`, `access.rs`, `anomaly.rs` |
+| Check it is Blood | Each platform's file is downloaded, its programs are read, not run, and VirusTotal is asked | `bloodbath-registry/compiled.rs`, `core/blood.rs` |
 | Check the build and hold changes | Where the files were built; suspicious upstream changes keep the previous release | `verified.rs`, `reconcile.rs` |
 | Publish | One `index.json`. A copy of the committed one is built into the program | `bloodbath-registry/build.rs`, `core/build.rs` |
 | Plan | What would be done, with the notes to show first. Refuses what cannot run here | `core/install/plan.rs` |
@@ -46,32 +47,29 @@ Nothing is published yet, so the arrows from GitHub to the index and from the in
 
 ## The Blood-specific code
 
-### Files that are ours
+### Files of its own
 
 | File | What it does |
 |---|---|
-| `crates/core/src/blood.rs` | Says whether a program was compiled by Blood, native or mixed, from its bytes |
-| `crates/core/src/proof.rs` | Turns a claim and the program's kind into one of four proof labels and its note |
+| `crates/core/src/blood.rs` | Says whether a program was compiled by Blood, from its bytes |
+| `crates/core/src/access.rs` | Reads `package.blood` and turns it into one of four access labels and its note |
+| `crates/core/src/anomaly.rs` | Reads Anomaly's release feed |
 | `crates/core/src/bin/bloodbath-registry/compiled.rs` | The registry's and New app check's "Compiled by Blood", and `inspect` |
-| `crates/core/tests/data/elf/` | The first 480 bytes of real programs, for the tests |
+| `crates/core/tests/data/elf/` | Real programs cut down, for the tests |
 | `crates/core/src/credits.rs` | Who makes BloodBath and what it is based on |
-| `tools/upstream/rebrand.py`, `tools/brand/` | The import from Rustyard, and the artwork |
+| `tools/upstream/rebrand.py`, `tools/brand/` | The import from RattleYard, and the artwork |
 
-### Upstream files we change
+### Other files that hold Blood rules
 
-The new logic sits in the files above. Changes elsewhere are spread over many of Rustyard's files, but most are small: a call into our code, a label to show, or a Rust-specific part taken out. `git diff upstream develop` shows the current list.
-
-| File in `crates/core/src` | The change |
+| File in `crates/core/src` | The rule |
 |---|---|
-| `platform.rs` | `runs_blood()`: whether the processor is x86-64-v3 |
-| `install/plan.rs` | Refuses an older processor; adds the proof note |
-| `install/mod.rs` | `programs_in`: the programs a download would install, without installing |
-| `assets.rs` | Prefers a file named `linux-blood` |
-| `features.rs` | Claims about proofs carry a `version` and give no more than `proof.rs` allows |
+| `platform.rs` | The three platforms apps are offered on, and whether the processor is x86-64-v3 |
+| `install/plan.rs` | The old-processor warning and the access note |
+| `features.rs` | The `limited-access` feature is answered from the access label |
 | `registry.rs` | Stores what was found in each download; the language share and RustSec fields are gone |
-| `api.rs` | The `blood` and `proof` fields |
-| `manifest.rs`, `pkgmgr.rs` | No Cargo packages |
+| `api.rs` | The `blood` and `access` fields |
+| `manifest.rs`, `pkgmgr.rs` | The `anomaly` and `package` fields; no Cargo packages |
 
-Outside `core`, the command line, window and website show the labels, and `crates/app-check` reads Blood's source files where it read Cargo's.
+The command line, window and website show the labels, and `crates/app-check` reads Blood source files.
 
-The reason to keep changes there small is the next merge. Git brings in what Rustyard changed, and each line we edited in the same place is a possible conflict ([decision 0001](../decisions/0001-fork-rustyard.md), [upstream-sync.md](../guides/upstream-sync.md)). Put new Blood logic in a file of our own and call it from theirs.
+Why the tree is a fork, and what was chosen for Blood: [decisions](../decisions/README.md).

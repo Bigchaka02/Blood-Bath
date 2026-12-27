@@ -2,7 +2,7 @@
 
 What happens between searching for an application and running it, and what BloodBath checks on the way. To install BloodBath itself, see [Install](INSTALL.md).
 
-Most of this code comes from Rustyard. Nothing is published or deployed yet: where this page speaks of the registry workflows, the website or the API, it describes what they are built to do. Only Linux x86-64 will ship first, though the code also handles Windows and macOS.
+Most of this code comes from Rustyard by way of RattleYard. Nothing is published or deployed yet: where this page speaks of the registry workflows, the website or the API, it describes what they are built to do.
 
 - [From the registry to your computer](#from-the-registry-to-your-computer)
 - [Blood programs](#blood-programs)
@@ -24,52 +24,46 @@ registry/apps/*.toml ──(GitHub Actions)──▶ index.json ──(one condi
    (declarative data)     releases, assets    attested          update, uninstall
 ```
 
-1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and has an open-source license, fetches its metadata and newest stable release, checks that release-asset matching is unambiguous, reads the Linux x86-64 programs to see that [Blood compiled them](#blood-programs), checks the [feature claims](../CONTRIBUTING.md#say-what-an-app-can-do) and publishes one compact `index.json`, plus a gzipped copy, with a build-provenance attestation. Clients download the gzipped file with `If-None-Match`, so an unchanged registry costs one empty response. Every application is looked up once a day. Builds in between look up changed manifests and applications with a new or changed release. A release that changed in the last 30 minutes waits for a later build.
-2. **Resolution.** The index keeps one file of an application's release, the Linux x86-64 one, with its checksums and signature ([decision 0010](decisions/0010-one-app-one-file.md)). It is picked by naming conventions: target triples (`x86_64-unknown-linux-musl`), aliases (`amd64`, `arm64`) and formats. A Linux file whose platform part ends in `linux-blood` is preferred over other builds of the same app. It skips checksums, signatures, source archives and debug symbols. When it cannot tell that a file fits, it refuses to guess, and a maintainer adds an `asset_pattern`.
+1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and has an open-source license, fetches its metadata and newest stable release, checks that release-asset matching is unambiguous, reads the programs to see that [Blood compiled them](#blood-programs), checks the [feature claims](../CONTRIBUTING.md#say-what-an-app-can-do) and publishes one compact `index.json`, plus a gzipped copy, with a build-provenance attestation (in a public repository). Clients download the gzipped file with `If-None-Match`, so an unchanged registry costs one empty response. Every application is looked up once a day. Builds in between look up changed manifests and applications with a new or changed release. A release that changed in the last 30 minutes waits for a later build.
+2. **Resolution.** The index keeps one file of an application's release for each system it is offered on (Linux x86-64, Linux ARM64, Macs with Apple silicon), with its checksums and signature. It is picked by naming conventions: target triples (`x86_64-unknown-linux-musl`), aliases (`amd64`, `arm64`) and formats. It skips checksums, signatures, source archives and debug symbols. When it cannot tell that a file fits, it refuses to guess, and a maintainer adds an `asset_pattern`.
 3. **Installation.** Downloads go to a private staging directory, are checked against a checksum, extracted with path-traversal and symlink protection, and moved into place. A receipt records every file BloodBath created. Uninstall removes those files, and only if they are inside BloodBath's own directories.
 
 ## Blood programs
 
 ### Compiled by Blood
 
-The registry looks at the released program, not at GitHub's language list ([decision 0002](decisions/0002-recognise-blood-from-the-program.md)). It downloads the file that Linux x86-64 installs, checks its published SHA-256 when there is one, unpacks it and reads each program it would put on PATH. Nothing is run. The answer is reused only while the release, the download and the program list stay the same.
+The registry looks at the released program, not at GitHub's language list ([decision 2](decisions/README.md#2-recognise-blood-from-the-program)). It downloads the file of each system, checks its published SHA-256 when there is one, unpacks it and reads each program it would put on PATH. Blood's compiler leaves a mark in Linux and Mac programs. Nothing is run. The answer is reused only while the release, the download and the program list stay the same.
 
 | Kind | Meaning | In records |
 |---|---|---|
-| Native | Every program was compiled and linked by Blood | `native` |
-| Mixed | Every program was compiled by Blood, at least one joined with C or Rust code | `mixed` |
-| Partly Blood | Some programs are not Blood's. Listed and labelled, and Transfuse never suggests it | `partly` |
+| Blood | Every program carries Blood's mark | `all` |
+| Partly Blood | Some programs do not. Listed and labelled, and Transfuse never suggests it | `partly` |
 
-An app with no Linux x86-64 download, a download the registry cannot open, no program that Blood compiled, or a program with a name BloodBath does not accept is refused. A download too large to read (over 1 GiB unpacked, or a program over 256 MB) gets no answer and is not offered. An app already listed then keeps its previous release, and a maintainer is told. This shows what compiled a program, not that it is safe, and it could be forged.
+The mark does not show whether C code was linked into a program.
+
+A file that cannot be opened or holds no program that Blood compiled is left out. An app with no file left, or with a program name BloodBath does not accept, is refused. A download too large to read (over 1 GiB unpacked, or a program over 256 MB) gets no answer. An app already listed then keeps its previous release, and a maintainer is told. The mark shows what compiled a program, not that it is safe, and it could be forged.
 
 ### Processor
 
-Blood programs need an x86-64-v3 processor (AVX2 and related features): Intel since Haswell (2013), AMD since Excavator (2015) and every Ryzen. On Linux x86-64 without it, installing or updating a Blood app is refused with that reason. There is no override ([decision 0004](decisions/0004-linux-x86-64-first.md)).
+On x86-64, Blood compiles for x86-64-v3 (AVX2 and related features) unless a project chooses otherwise, and nothing in a program says which it did. So on a Linux x86-64 processor without it, the install plan warns that the app may stop with "Illegal instruction". There is no warning when the file's name says `baseline` or `generic`, and nothing is refused ([decision 4](decisions/README.md#4-old-processors-warn-do-not-refuse)).
 
-### Proof status
+### Access
 
-Each app shows one of four labels, from a [claim the project makes](../CONTRIBUTING.md#proof-status) about one release ([decision 0003](decisions/0003-proof-status-is-a-sourced-claim.md)).
+Each application shows what its project's `package.blood` says it may use: **Limited access**, **Partly limited**, **Full access** or **Access unknown** ([what each means](../CONTRIBUTING.md#what-an-app-may-use)). Blood's compiler checks that limit. BloodBath reads it at the release's tag and does not repeat the check, and it is **not a sandbox**.
 
-| Label | When |
-|---|---|
-| Proofs checked | The project says all proofs were checked for the offered release, and its programs are native |
-| Partly proved | The project says only part was proved, or some code is mixed or not Blood's |
-| No proofs | The project says proofs were skipped |
-| Proofs unknown | No claim, a claim about another release, or programs not looked at yet |
+The label and its note appear in `bloodbath search` and `info`, on cards and app pages in the window and on the website, and in `--json`, the API and MCP. The window and the website can filter to Limited access, and the website explains the labels at `/access/`. For an installed app that did not come from the file that was looked at, the label names the release, as in "Limited access in 0.3.0". An install plan also shows the note unless the label is Limited access. The label never blocks an install.
 
-The status is about the Linux x86-64 file only. The label and its note appear in `bloodbath search` and `info`, on cards and app pages in the window and on the website, and in `--json`, the API and MCP. Cards in the window always carry it. The window and the website can filter to Proofs checked. `info`, `--json`, the API and MCP also give the project's words. The command line and window show no label on other systems. For an installed app that did not come from the file that was looked at, the label names the release, as in "Proofs checked in 0.3.0". An install plan also shows the note unless the label is Proofs checked. For a different file from the one looked at, it says the proofs are unknown. The label never blocks an install.
+### No build from source
 
-### No Cargo
-
-BloodBath does not build apps from source. Manifests that name Cargo packages are refused ([decision 0005](decisions/0005-no-cargo.md)).
+BloodBath does not build apps: no Cargo and no `blood build` ([decision 8](decisions/README.md#8-no-build-from-source)).
 
 ## Search
 
-The app and `bloodbath search` search the registry on your computer. The website is built to run the same search code in the browser, compiled to WebAssembly. The [REST API](API.md) and both [MCP servers](MCP.md) use that code too, so every surface ranks alike. A program you already use ("jq", "gzip") finds what replaces it. Other words are matched against apps' names, programs, categories, keywords and descriptions, and apps that match more of them come first.
+The app and `bloodbath search` search the registry on your computer. The website is built to run the same search code in the browser, compiled to WebAssembly. The [REST API](API.md) and both [MCP servers](MCP.md) use that code too, so every surface ranks alike. A program you already use ("jq", "grep") finds what replaces it. Other words are matched against apps' names, programs, categories, keywords and descriptions, and apps that match more of them come first.
 
 ### Features
 
-Search also reads features from the words, such as GPU rendering in "terminal with gpu rendering". It matches the words against the names and aliases in [`registry/features.toml`](../registry/features.toml) by fixed rules; no AI model or other service is called. What an app has comes from its [claims](../CONTRIBUTING.md#say-what-an-app-can-do), each linking the project's own page.
+Search also reads features from the words, such as GPU rendering in "terminal with gpu rendering". It matches the words against the names and aliases in [`registry/features.toml`](../registry/features.toml) by fixed rules; no AI model or other service is called. What an app has comes from its [claims](../CONTRIBUTING.md#say-what-an-app-can-do), each linking the project's own page. **Limited access** is a feature too, answered by the [access label](#access) instead of a claim.
 
 **How words are read**
 
@@ -95,13 +89,11 @@ Search also reads features from the words, such as GPU rendering in "terminal wi
 
 - **Unknown is never "no".** An app with no claim for a needed feature is left out and counted: "21 more apps have no claim yet for Vim keybindings: unknown, not missing." Asking to include them lists them after the others.
 - Several needed features must all be there, and apps that fully have them come first. At most 10 at a time.
-- Proofs checked works as a feature too. `--need proofs-checked` lists only fully checked apps, not Partly proved ones, and counts an out-of-date claim as unknown. It is about Linux only.
+- `--need limited-access` lists only Limited access, not Partly limited, and counts Access unknown as unknown.
 - `--without` keeps apps with no claim. A feature cannot be both needed and left out.
 - A name that is not a feature is refused with the closest ids.
 - A claim limited to some systems counts only there: the app, the website and the CLI read claims for your system (or the one picked under "Works on"), the API and remote MCP server for `os`.
 - The app and the website offer only features some app in the list is known to have, most such apps first: on a category's page the apps in it, in search results the apps the words find. The website keeps the pressed features in its address (`need=splits`), so a filtered list can be shared.
-
-Every surface runs the same search code.
 
 ### What the results say
 
@@ -121,38 +113,38 @@ All three take `--json`. In `compare`, "–" means no claim yet, not that the ap
 
 ## Installation methods
 
-An application comes from one file, the Linux x86-64 download of its release. BloodBath installs it into your user account, without administrator rights.
+An application comes from the download of its release for your system. BloodBath installs it into your user account, without administrator rights.
 
 | File | What BloodBath does | Update | Uninstall |
 |---|---|---|---|
 | ZIP, tar.gz, tar.xz, standalone executable | Installs it and puts its programs on PATH | Automatic | Automatic |
 
-The code inherited from Rustyard can also handle other formats, system installers and package managers. No application uses that: a manifest of an application may not name packages, and on Linux x86-64 only the formats above pass the [Blood check](../CONTRIBUTING.md#rules).
+The code inherited from Rustyard can also handle other formats, system installers and package managers. No application uses that: a manifest of an application may not name packages, and only the formats above pass the [Blood check](../CONTRIBUTING.md#rules).
 
 Package managers matter only for programs you already have. [Transfuse](#transfuse) finds them, and [Replace](#replace-or-install-a-copy) can change what an old name opens. Neither removes them.
 
 ## Security
 
-**What "verified" means.** A download is marked verified when it matches a checksum the project published, a SHA-256 pinned in the registry, or the digest GitHub recorded at upload. That shows the file is the one the project released; it does not show the software is safe. Unverified downloads are labelled as such before you approve them.
+**What "verified" means.** A download is marked verified when it matches a checksum the project published, a SHA-256 recorded by the registry, or the digest GitHub recorded at upload. That shows the file is the one the project released; it does not show the software is safe. Unverified downloads are labelled as such before you approve them.
 
 - Downloads only over HTTPS from the sources in the registry; redirects to plain HTTP are refused.
 - Every download is checked, strongest evidence first, and the result is shown before and after installing:
   - **Publisher checksum**: matched a checksum file the project published with the release.
-  - **Registry checksum**: matched a SHA-256 pinned in the manifest (for fixed-URL downloads). Until the first Registry run, it is also what you see where the built-in index holds the registry's own hash of a file in place of GitHub's.
+  - **Registry checksum**: matched the SHA-256 from Anomaly's release feed, as the registry recorded it.
   - **GitHub upload digest**: matched the SHA-256 GitHub recorded at upload. This proves the file was not changed in transit; it does not prove who built it.
   - **Unverified**: no checksum exists. You are told so before you approve.
-  
+
   A mismatch deletes the download and installs nothing. Signature files (`.sig`, `.minisig`, `.asc`) are reported but not verified yet.
 - Archives: entries with `..`, absolute paths or drive prefixes are rejected; symlinks are created only on Unix, only relative, only pointing inside the archive, and nothing is written through them; setuid/setgid bits are stripped; size and entry count are capped.
 - Manifests are data. Unknown fields are rejected. There is no field for scripts or commands.
 - Nothing new is installed unless you ask for it. The app starts at your click when the download is verified, and asks first when a download is unverified, the project is new or **Replace** needs your choice. The CLI asks with a prompt, or takes `--yes`. BloodBath never removes or changes a program it did not install, and never overwrites a file it did not create.
-- **Replace** changes what an old *name* opens, and only when you choose it. It writes one marked line to your shell profile, which loads a file BloodBath generates. If PowerShell's execution policy blocks profiles, BloodBath says so and leaves the policy alone.
-- The registry index is validated on download (schema, every manifest, HTTPS URLs), and an index older than the one in use is refused (rollback protection). CI attaches a GitHub build-provenance attestation to every published index; verify it with `gh attestation verify index.json --repo <registry repo>`.
+- **Replace** changes what an old *name* opens, and only when you choose it. It writes one marked line to your shell profile, which loads a file BloodBath generates.
+- The registry index is validated on download (schema, every manifest, HTTPS URLs), and an index older than the one in use is refused (rollback protection). In a public repository, CI attaches a GitHub build-provenance attestation to every published index; verify it with `gh attestation verify index.json --repo <registry repo>`.
 
 **What happens after an application is accepted.** Projects keep publishing releases. If someone takes over a project's GitHub account, they can upload a harmful build together with a matching checksum. These rules limit the damage. The [checks](../CONTRIBUTING.md#how-a-new-app-is-checked) they rely on have not run yet: the first apps have not been through VirusTotal, a source review or a sandbox.
 
-- **Smaller projects are labelled New project.** A repository with fewer than 1,000 stars is labelled **New project** unless it has at least 100 stars and was created at least 6 months ago. A new project without the Verified build badge is first listed only once VirusTotal has scanned its files and found them clean. Before installing one, BloodBath shows what it knows: stars (left out when not known), age, publisher and a link to the file on VirusTotal. Later releases' code is not reviewed.
-- **VirusTotal is asked about every new release** of every app ([decision 0008](decisions/0008-scan-every-new-release.md)), about the file Linux x86-64 installs. The release is offered once that file is scanned and clean: Microsoft Defender finds nothing and at most two other engines flag it. Otherwise it is flagged. A file VirusTotal has never seen is uploaded, and until it is scanned the previous release stays on offer; a first listing waits. A flagged release is refused and a maintainer is told, who can accept it in [`registry/security.toml`](../registry/security.toml). An unchanged release is not asked about again. A build for publishing fails without a VirusTotal key; other builds go on without scanning. A clean scan does not show that a file is safe.
+- **Smaller projects are labelled New project.** A repository with fewer than 1,000 stars is labelled **New project** unless it has at least 100 stars and was created at least 6 months ago. Before installing one, BloodBath shows what it knows: stars (left out when not known), age, publisher and a link to the file on VirusTotal. Later releases' code is not reviewed.
+- **VirusTotal is asked about every new release** of every app, about each file BloodBath would offer. The release is offered once they are scanned and clean: Microsoft Defender finds nothing and at most two other engines flag a file. A file VirusTotal has never seen is uploaded, and until the scans are done the previous release stays on offer; a first listing waits. A flagged release is refused and a maintainer is told, who can accept it in [`registry/security.toml`](../registry/security.toml). A file already offered is not asked about again. A build for publishing fails without a VirusTotal key; other builds go on without scanning. A clean scan does not show that a file is safe.
 - **Verified build shows how each release was made.** An application gets the **Verified build** badge when every file BloodBath downloads for the offered release is attested by GitHub, or was uploaded by GitHub Actions from a tag on the repository's default branch. Otherwise it is labelled **Unverified build**, or **Large repo** for a repository with at least 10,000 stars that is more than a year old.
 - **Upstream changes are held.** The registry records each repository's and owner's GitHub ids. If a repository is deleted and re-created, moves to another owner, or a file in a release is replaced under the same version, the application stays at the release the registry already offered, and the workflow opens an issue for a maintainer.
 - **Maintainers can pull a release or an application.** Pulled entries are listed in [`registry/security.toml`](../registry/security.toml) and published with the index. BloodBath refuses to install them and does not offer them as updates. If you already have one, My apps and `bloodbath list`, `install`, `update` and `sync` say so and why. BloodBath never uninstalls anything on its own. Running copies see the change when they next check the registry: at start, and hourly while the window is open.
@@ -179,7 +171,7 @@ This is about BloodBath only. The apps you install may go online by themselves.
 
 No install checks have run for BloodBath. The workflow sleeps until [launch](guides/launch.md).
 
-The [Compat workflow](../.github/workflows/compat.yml) is made to check that what BloodBath offers installs and starts. It installs each application that is due a test, into a folder of its own, from the same file and with the same checks as `bloodbath install`, and starts each program once with `--version` (then `--help`). A program counts as started unless the system could not load it, it crashed, or there was nothing to run. An application also fails when the index is wrong about how Blood built it: native or mixed. This does not show that the application works.
+The [Compat workflow](../.github/workflows/compat.yml) is made to check that what BloodBath offers installs and starts. It installs each application that is due a test, into a folder of its own, from the same file and with the same checks as `bloodbath install`, and starts each program once with `--version` (then `--help`). A program counts as started unless the system could not load it, it crashed, or there was nothing to run. An application also fails when the index is wrong about whether Blood compiled a program. This does not show that the application works.
 
 An application is due a test when no test describes the release offered now: each new release, or a file replaced under the same version. A failed test is repeated after a week. Only Linux x86-64 is tested.
 
@@ -203,11 +195,11 @@ bloodbath install <app>            # just a copy
 
 The old program is never removed, and programs that use it keep getting it. Uninstalling the new app also gives the name back. "Replace all" skips partial alternatives and those with a caveat.
 
-It works in PowerShell, Bash, Zsh and Fish, in newly opened terminals, but not in Command Prompt. A PowerShell script you run from an open window shares that window's names. The new app may take different options than the old one.
+It works in Bash, Zsh and Fish, in newly opened terminals. The new app may take different options than the old one.
 
 ## Transfuse
 
-Finds programs you already have that a Blood application can replace. It looks for commands on PATH and for names in the Start menu, `/Applications` or the Linux app menu. The scan runs on your computer and sends nothing.
+Finds programs you already have that a Blood application can replace. It looks for commands on PATH and for names in `/Applications` or the Linux app menu. The scan runs on your computer and sends nothing.
 
 ## Updates
 
@@ -221,8 +213,8 @@ BloodBath can also update itself: it looks at this repository's releases, checks
 bloodbath                  # open the app
 bloodbath search grep
 bloodbath search terminal file manager --no-gui --license permissive
-bloodbath search chart --need "proofs checked"   # only apps known to have the feature
-bloodbath resolve chart tool with proofs checked   # how search reads the words
+bloodbath search grep --need limited-access   # only apps known to have the feature
+bloodbath resolve grep with limited access    # how search reads the words
 bloodbath features --category terminal     # features to search by
 bloodbath compare <app> <app>              # side by side, feature by feature
 bloodbath install <app>
@@ -269,21 +261,21 @@ The Worker is Rust compiled to WebAssembly: `worker/` is a thin shell around `cr
 
 ## Where files go
 
-| | Windows | macOS | Linux |
-|---|---|---|---|
-| Programs on PATH | `%LOCALAPPDATA%\bloodbath\bin` | `~/.local/bin` | `~/.local/bin` |
-| Application files | `%LOCALAPPDATA%\bloodbath\apps` | `~/Library/Application Support/bloodbath/apps` | `~/.local/share/bloodbath/apps` |
-| App bundles | – | `~/Applications` | – |
-| Receipts | `…\bloodbath\receipts` | `…/bloodbath/receipts` | `…/bloodbath/receipts` |
+| | macOS | Linux |
+|---|---|---|
+| Programs on PATH | `~/.local/bin` | `~/.local/bin` |
+| Application files | `~/Library/Application Support/bloodbath/apps` | `~/.local/share/bloodbath/apps` |
+| App bundles | `~/Applications` | – |
+| Receipts | `…/bloodbath/receipts` | `…/bloodbath/receipts` |
 
 Set `BLOODBATH_HOME` to keep everything in one directory (portable mode). `bloodbath path --add`, or **Add to PATH** in Settings, adds the bin directory to your PATH when it is not there yet; BloodBath never edits PATH without being asked.
 
 ## Known limitations
 
 - **Nothing is published.** There is no release, registry download, website or API.
+- **No Windows or Intel Mac apps.** Their programs are not listed. On Windows, use BloodBath inside WSL2.
 - **Signatures are not verified**, only checksums.
-- **The checks have not run.** No VirusTotal scan, source review, sandbox run or Compat install test has been done for BloodBath. Installs of the first apps were tested on one Linux machine, without starting the programs.
-- **The built-in index was made by hand.** It has no stars, GitHub ids, icons or build provenance until the first Registry run.
-- **Proofs are not repeated.** Proof status is what the project says.
+- **The checks have not run.** No VirusTotal scan, source review, sandbox run or Compat install test has been done for BloodBath. The sandbox and the install test are built for Linux x86-64 only.
+- **Access is what the project says.** BloodBath does not repeat the compiler's check, and it is not a sandbox.
 - **Transfuse can miss programs** that its [list](../registry/incumbents.toml) does not name.
 - **Some logos are missing.** An app with none shows a letter until its manifest names an `icon`.

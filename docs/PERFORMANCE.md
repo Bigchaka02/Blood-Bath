@@ -2,14 +2,14 @@
 
 BloodBath should feel instantaneous and cost nothing while idle. Correctness and security come first: no target justifies skipping verification.
 
-BloodBath's own performance has not been measured. The targets and design choices below come from Rustyard. Rustyard 0.48.1's measurements are not repeated here, because they were taken on Rustyard with its catalogue of Rust apps.
+No measurements of BloodBath are recorded here. The targets and design choices below come from Rustyard.
 
 ## Targets
 
 | Metric | Target | How it is measured |
 |---|---|---|
 | Release binary size | < 30 MiB | CI `Benchmark` step fails above the budget (Linux, built without link-time optimization) |
-| CLI cold start (`bloodbath search grep`) | < 150 ms | CI `Benchmark` step fails above the target: mean of 20 runs |
+| CLI cold start (`bloodbath search jq`) | < 150 ms | CI `Benchmark` step fails above the target: mean of 20 runs |
 | GUI first frame | < 500 ms | Manual: time from launch to window content |
 | GUI scrolling | Smooth at the display's refresh rate | Manual: scroll the full Discover list |
 | GUI idle memory | < 80 MiB with the software renderer; GPU renderer reported, not budgeted | Manual: `ps` after start, Discover page |
@@ -28,4 +28,3 @@ BloodBath's own performance has not been measured. The targets and design choice
 - **Release profile**: `opt-level = "z"`, fat LTO, one codegen unit, `panic = "abort"`, stripped symbols, with `opt-level = 3` for the crates that hash, decompress and decode, and for bloodbath-core, which searches and reads the index. See `Cargo.toml`.
 - **The website's WebAssembly has its own profile** (`site` in `Cargo.toml`): the release profile with bloodbath-core back at `"z"`, because every visitor downloads it.
 - **One string type for typo search.** frizbee compiles its matcher again for each string type it is called with, so both callers pass `&str`.
-- **DX12 on Windows** (not shipped): only that GPU backend is built there, because Vulkan stalled for seconds on window resizing in Rustyard's tests.

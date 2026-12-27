@@ -6,7 +6,7 @@ BloodBath's catalog is meant for scripts and agents in two forms: a search API, 
 
 - [REST API](#rest-api)
 - [Data files](#data-files)
-- [Blood and proof fields](#blood-and-proof-fields)
+- [Blood and access fields](#blood-and-access-fields)
 - [Features](#features)
 
 ## REST API
@@ -45,42 +45,40 @@ The site build publishes the whole [registry](REGISTRY.md) as JSON and rebuilds 
 
 Records carry `"schema": 1`. Within a schema version, fields are only added, never renamed or removed. The CLI gives the same records: add `--json` to `bloodbath search`, `info`, `list`, `features` or `compare`.
 
-## Blood and proof fields
+## Blood and access fields
 
-Every app record has both. They describe the Linux x86-64 file only.
+Every app record has both.
 
 | Field | What it holds |
 |---|---|
-| `blood` | How Blood built the programs in the Linux x86-64 download: `native`, `mixed` (joined with C or Rust code) or `partly` (some programs are not Blood's). `null`: not looked at |
-| `proof` | `status`, `label`, `note`, `evidence` and `quote`. `null` for libraries and frameworks |
+| `blood` | What Blood compiled in the downloads: `all`, or `partly` (some programs are not Blood's). `null`: not looked at |
+| `access` | `status`, `label`, `note` and `evidence`. `null` for libraries and frameworks |
 
-| `proof.status` | `proof.label` |
+| `access.status` | `access.label` |
 |---|---|
-| `checked` | Proofs checked |
-| `partly` | Partly proved |
-| `skipped` | No proofs |
-| `unknown` | Proofs unknown |
+| `limited` | Limited access |
+| `partly` | Partly limited |
+| `full` | Full access |
+| `unknown` | Access unknown |
 
 ```json
-"blood": "native",
-"proof": {
+"blood": "all",
+"access": {
   "status": "unknown",
-  "label": "Proofs unknown",
-  "note": "The project does not say whether this release was built with its proofs checked.",
-  "evidence": null,
-  "quote": null
+  "label": "Access unknown",
+  "note": "BloodBath has not read what the project says this app may use.",
+  "evidence": null
 }
 ```
 
-- Show the `note` with the label. It says what the status does and does not mean, and may carry a remark from the claim.
-- `unknown` is not `skipped`. It also covers a claim about an earlier release, and then `evidence` is set.
-- `evidence` is the project's page that says so. BloodBath does not check proofs itself.
-- `quote` is the project's words on that page, when they are about the offered release, otherwise `null`. Show it as the project's words, with the link.
-- The feature `proofs-checked` follows the status: `checked` is `yes`, `partly` is `partial`, `skipped` is `no`, and `unknown` leaves the feature out. `need=proofs-checked` returns only fully checked apps, not partly proved ones. The feature answers nothing for Windows or macOS.
+- Show the `note` with the label. It says what the app may use and what the status does not mean. [What each label means](../CONTRIBUTING.md#what-an-app-may-use).
+- `full` is common and not a sign of anything bad. `unknown` is not the same as `full`.
+- The status comes from the project's `package.blood`, and `evidence` links that file at the release's tag. Blood's compiler checks the limit; BloodBath has not repeated the check, and it is not a sandbox.
+- The feature `limited-access` follows the status: `limited` is `yes`, `partly` is `partial`, `full` is `no`, and `unknown` leaves the feature out. `need=limited-access` returns only limited apps, not partly limited ones.
 
 `stars` can be `null`: not known. Do not read it as zero.
 
-The records have no `blood_percent`, `partly_blood` or `advisories` fields, which Rustyard's have. The contract is [`site/openapi.json`](../site/openapi.json).
+The records have no `blood_percent`, `partly_blood` or `advisories` fields, which Rustyard's records have for Rust. The contract is [`site/openapi.json`](../site/openapi.json).
 
 ## Features
 
@@ -90,7 +88,7 @@ Every app record has `features`: what the app is known to have or lack, such as 
 "features": [{ "id": "gpu-rendering", "name": "GPU rendering", "state": "yes", "os": [] }]
 ```
 
-One app (`/v1/apps/{id}` or `/api/v1/apps/{id}.json`) also has `feature_evidence`, one entry per claim: its `source` (`extracted` for words read from the project's pages, `author`, `upstream` or `maintainer`), the `url` of the project's page that says so, the `quote` from that page, and `checked`, the day a person opened the page and agreed. `checked` is `null` while the claim is not checked by a person yet. Show a quote as the project's words, with its link. How claims are added is in [CONTRIBUTING.md](../CONTRIBUTING.md#say-what-an-app-can-do).
+One app (`/v1/apps/{id}` or `/api/v1/apps/{id}.json`) also has `feature_evidence`, one entry per claim: its `source` (`extracted` for words read from the project's pages, `author`, `upstream` or `maintainer`), the `url` of the project's page that says so, the `quote` from that page, and `checked`, the day a person opened the page and agreed. `checked` is `null` while the claim is not checked by a person yet. `quote` is `null` where there are no words to quote, as for `limited-access`. Show a quote as the project's words, with its link. How claims are added is in [CONTRIBUTING.md](../CONTRIBUTING.md#say-what-an-app-can-do).
 
 `/v1/features` lists every feature with its `id`, `name`, `aliases`, the categories it `applies_to` (empty means all), its `description` and `apps`, how many apps are known to have it. Without `category` it is the same list as `features.json`. With one of `data`, `development`, `games`, `productivity`, `server`, `social`, `system` or `terminal`, it lists only the features for that category.
 
@@ -102,7 +100,7 @@ Words in `q` that name a feature, by its id, name or an alias ("gpu", "vi mode",
 
 | Parameter | What it does |
 |---|---|
-| `need` | Keeps only apps known to have every feature named, at least in part (`proofs-checked` needs all of it). Apps that have them all fully come first, then those that have some only in part or with a plugin. `q` may be left out; the apps then come in the order of an empty search. |
+| `need` | Keeps only apps known to have every feature named, at least in part (`limited-access` needs all of it). Apps that have them all fully come first, then those that have some only in part or with a plugin. `q` may be left out; the apps then come in the order of an empty search. |
 | `without` | Leaves out apps known to have the feature. Apps with no claim yet for it stay. |
 | `include_unknown` | `true` also lists apps with no claim yet for a needed feature, after the others. |
 

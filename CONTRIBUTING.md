@@ -1,12 +1,12 @@
 # Contributing
 
-BloodBath has not launched. The repository is private and the workflows have not run. This guide says how adding an app and changing the code work, and what will run once it launches.
+BloodBath has not launched. This guide says how adding an app and changing the code work, and what will run once it launches.
 
 | I want to | Go to |
 | --- | --- |
 | Add an app | [Add an app](#add-an-app) |
-| Say whether a release was proved | [Proof status](#proof-status) |
 | Check a program before submitting it | [Inspect your program](#inspect-your-program) |
+| Know what the access label means | [What an app may use](#what-an-app-may-use) |
 | Say what an app can do | [Say what an app can do](#say-what-an-app-can-do) |
 | Look up a manifest field | [Manifest reference](#manifest-reference) |
 | Change BloodBath's code | [Work on BloodBath](#work-on-bloodbath) |
@@ -19,23 +19,19 @@ BloodBath has not launched. The repository is private and the workflows have not
 | Rule | Detail |
 | --- | --- |
 | Open source | A public GitHub repository with an open-source license |
-| Linux download | A release with a Linux x86-64 download: a `.tar.gz`, `.tar.xz`, `.zip` or the program itself |
-| Built by Blood | Every program it installs was compiled by Blood, native or mixed with C or Rust code. If only some were, it is labelled **Partly Blood** |
-| One app per repository | |
+| Download | A release with a download for Linux x86-64, Linux ARM64 or a Mac with Apple silicon: a `.tar.gz`, `.tar.xz`, `.zip` or the program itself |
+| Built by Blood | A program in the download was compiled by Blood. If some of its programs were not, the app is labelled **Partly Blood** |
+| One app per repository | Except Anomaly's own tools, which come from [Anomaly's feed](#anomalys-tools) |
 | Data only | A manifest has no commands or scripts |
 
-Blood is recognised from the released program, not from GitHub's language list ([decision 0002](docs/decisions/0002-recognise-blood-from-the-program.md)). The registry downloads the Linux x86-64 file and reads its programs without running them. It refuses an app when:
+Blood is recognised from the released program, not from GitHub's language list: Blood's compiler leaves a mark in Linux and Mac programs ([decision 2](docs/decisions/README.md#2-recognise-blood-from-the-program)). Windows programs and WebAssembly carry none, so Windows downloads are not offered, and neither are downloads for Intel Macs.
 
-- there is no Linux x86-64 download. A package manager package does not count,
-- the download is an AppImage, `.deb`, `.rpm` or another format it cannot open,
-- it finds no program in it, or none that Blood compiled,
+The registry downloads each system's file and reads its programs without running them. A file it cannot open (an AppImage, `.deb`, `.rpm`, `.dmg`, `.pkg` or another format) or with no program that Blood compiled is left out. The app is refused when:
+
+- no file is left. A package manager package does not count,
 - a program in it has a name BloodBath does not accept.
 
-A download that unpacks to more than 1 GiB, or a program over 256 MB, gets no answer, so that release is not offered.
-
-An app that was already listed keeps its previous release when a new one fails this, and a maintainer is told. A `library` or `framework` is never installed, so it is not checked this way.
-
-Some apps were left out of the first catalogue on purpose ([decision 0009](docs/decisions/0009-first-catalogue-left-out.md)).
+A download that unpacks to more than 1 GiB, or a program over 256 MB, gets no answer, so that release is not offered. An app that was already listed keeps its previous release when a new one fails, and a maintainer is told. A `library` or `framework` is never installed, so it is not checked this way.
 
 ### Steps
 
@@ -50,15 +46,15 @@ Some apps were left out of the first catalogue on purpose ([decision 0009](docs/
 
    That is all most apps need. Description, license, stars, releases and download files come from GitHub.
 
-2. If the project says how its release was proved, add a [proof claim](#proof-status).
-
-3. Check it:
+2. Check it:
 
    ```bash
    GITHUB_TOKEN=... cargo run -p bloodbath-core --bin bloodbath-registry -- check registry <id>
    ```
 
-4. Open a pull request.
+   `check` does not ask VirusTotal.
+
+3. Open a pull request.
 
 The tool also rejects unknown fields, an app that is already listed, more than one release file that could match a platform (fix that with an [`asset_pattern`](#platform-overrides)) and an app with no way to install it.
 
@@ -72,15 +68,7 @@ BloodBath offers the latest stable release, the one GitHub marks as Latest. Pre-
 cargo run -p bloodbath-core --bin bloodbath-registry -- inspect <file>
 ```
 
-It takes a program, or a `.tar.gz`, `.tar.xz` or `.zip`, and prints one line per Linux program:
-
-| It says | Meaning |
-| --- | --- |
-| compiled and linked by Blood | Native |
-| compiled by Blood and joined with C or Rust code | Mixed. Proofs do not cover the other code |
-| not compiled by Blood | |
-
-It fails when it finds no program that Blood compiled. It accepts formats by content, so also check that your release file is one of those [the registry can open](#rules).
+It takes a program, or a `.tar.gz`, `.tar.xz` or `.zip`. For each Linux or Mac program it prints `compiled by Blood` or `not compiled by Blood`, and it fails when none is. The file cannot show whether C code was linked into a Blood program. `inspect` also reads formats by content, so check that your release file is one of those [the registry can open](#rules).
 
 ### How a new app is checked
 
@@ -97,73 +85,40 @@ A pull request that adds an app is checked in this order:
 
 | Check | What it looks at | Can stop a listing |
 | --- | --- | --- |
-| Compiled by Blood | The programs in the Linux x86-64 download. All native or mixed passes. If only some are Blood's, a maintainer decides | Yes, when none is |
+| Compiled by Blood | The programs in each system's download. If some are not Blood's, a maintainer decides | Yes, when none is |
 | Provenance | Where each release file came from | No |
 | Publisher | The age and track record of the account that owns the repository (new projects) | No |
-| VirusTotal | Each file of the release, for every new app | Yes |
+| VirusTotal | Each file offered, for every new app | Yes |
 | Red flags | Fixed rules over the source, such as credential stores named in code that sends data out, or a compiled file kept in the repository | No |
-| Sandbox run | The Linux x86-64 programs, run with no network and fake credentials | No |
+| Sandbox run | The Linux x86-64 programs, run with no network and fake credentials. An app with no Linux x86-64 download is not run | No |
 | Source review | Claude reads the source at the release tag for signs of malware | Yes |
 
 On VirusTotal a file is **clean** when Microsoft Defender finds nothing and at most two other engines flag it. It is **flagged** when Defender flags it or more than two other engines do. In this check, a file that only Defender flags goes to a maintainer, and any other flagged file fails. The registry also refuses a flagged release, so listing one that only Defender flags needs an [`[[accept]]`](#maintainers) with the file's `sha256`. The version alone is not enough.
 
-What does not stop a listing is noted for the reader and the maintainer. The checks read the source and download the files. None of them builds or proves the code.
+What does not stop a listing is noted for the reader and the maintainer. The checks read the source and download the files. None of them builds the code.
 
-A repository is **established** when it has 1,000 or more stars, or 100 or more stars and is at least 6 months old. Every other app is labelled **New project**. After an app is listed, each new release of it is offered only once VirusTotal has scanned its Linux x86-64 file and it is clean, as above ([decision 0008](docs/decisions/0008-scan-every-new-release.md)).
+A repository is **established** when it has 1,000 or more stars, or 100 or more stars and is at least 6 months old. Every other app is labelled **New project**. After an app is listed, each new release of it is offered only once VirusTotal has scanned its files and they are clean, as above.
 
 ### Verified build
 
 BloodBath shows a **Verified build** badge when every file it downloads came from GitHub Actions in the app's own repository: GitHub attests the build, or GitHub Actions uploaded the file from a tag on the default branch. Without it an app is still listed, labelled **Unverified build**. A repository with at least 10,000 stars that is more than a year old is labelled **Large repo** instead. To get the badge, build release files in GitHub Actions and attest them with [`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance).
 
-A verified build says where a file came from. It says nothing about proofs.
+A verified build says where a file came from. It says nothing about what the program does.
 
-## Proof status
+## What an app may use
 
-A program file does not record whether its proofs were checked. So BloodBath shows what the project says, and nothing more ([decision 0003](docs/decisions/0003-proof-status-is-a-sourced-claim.md)). The status is about the Linux x86-64 file only: the command line and window show no label on other systems.
+A Blood project can limit what its programs may reach with the `caps` list in its `package.blood`, and Blood's compiler checks that limit. The registry reads the file at the release's tag and shows what it says. Nobody writes this label by hand ([decision 5](docs/decisions/README.md#5-an-access-label-read-from-the-project)).
 
-### The claim
-
-It goes in `registry/claims/<id>.toml`, next to any other claims of the app. For example, for `blood-gz`:
-
-```toml
-[proofs-checked]
-state = "yes"
-version = "v0.3.0"
-source = "extracted"
-evidence = "https://github.com/babang1da/blood-gz/blob/4b127cf4c39483db863986807f01e09c52ed793c/README.md"
-quote = "Release binaries are built by CI with every proof checked and ship with gz-linux-x86_64.build-log."
-```
-
-| Field | What to write |
+| Label | What the project's `package.blood` says |
 | --- | --- |
-| `state` | `yes`: the release was built with all its proofs checked. `partial`: only part of it was. `no`: proofs were skipped |
-| `version` | The release the claim is about, such as `v0.3.0`. Required |
-| `source`, `evidence`, `quote`, `checked`, `note`, `os` | As for [other claims](#write-a-claim), except that a `quote` is always needed, also with `source = "maintainer"`. A claim with `os` counts only if it includes `linux`. A `note` is shown after BloodBath's own |
+| Limited access | It sets `caps`, without `Process`, has no `ffi`, gives no dependency `allow_ffi`, and every program in the download is Blood's |
+| Partly limited | It sets `caps`, but one of those four does not hold |
+| Full access | It sets no `caps`. That is common, and not a sign of anything bad |
+| Access unknown | BloodBath could not read it. This includes apps from Anomaly's feed |
 
-Rules:
+The label is **not a sandbox**, BloodBath does not repeat the compiler's check, and other packages in the same project may allow more. It never blocks an install. Only applications have one.
 
-- **Quote exactly**, word for word.
-- **For the release on offer.** A claim says nothing about a later release.
-- **Unknown rather than guess.** With nothing to quote, add no claim.
-- **The release, not the source.** Say `yes` only when the project says the release itself was built that way, not that the source can be proved.
-
-The drafting tool never writes this claim. A person decides.
-
-### What people see
-
-| Claim | Programs | Label |
-| --- | --- | --- |
-| `yes` | Native | Proofs checked |
-| `yes` | Mixed, or only partly Blood's | Partly proved |
-| `partial` | Any | Partly proved |
-| `no` | Any | No proofs |
-| None | Any | Proofs unknown |
-
-A claim for another release than the one offered also gives **Proofs unknown**, with a note such as "Checked for v0.3.0; not looked at for v0.4.0 yet." So does a `yes` for programs that have not been looked at yet. `bloodbath-registry check` lists claims that are out of date. `bloodbath-registry build` also writes them to `stale-claims.md`, next to the index, and the Registry workflow is set to show them in its run summary. No issue is opened for them.
-
-For an installed app, the label is shown as it stands only when the install came from the very file that was looked at. Otherwise it names the release, as in "Proofs checked in 0.3.0". An install plan for another file than that one, such as a `.deb`, says "Proofs unknown".
-
-A proved build rules out undefined behaviour under the assumptions Blood lists. It does not rule out bugs. BloodBath does not repeat the proofs. Proof status never blocks an install. It is also not the [Verified build](#verified-build) badge, which is about where a file came from.
+When the program is not made by the package in the top folder, name its file in the manifest with `package = "path/package.blood"`.
 
 ## Say what an app can do
 
@@ -171,6 +126,8 @@ Search and app pages can show features, such as Vim keybindings, with the projec
 
 - The features are listed in [`registry/features.toml`](registry/features.toml).
 - What one app has goes in `registry/claims/<id>.toml`.
+
+One feature, `limited-access`, is answered by the [access label](#what-an-app-may-use). A claim file may not name it.
 
 ### Write a claim
 
@@ -187,7 +144,7 @@ quote = "The exact words from that page."
 | `state` | `yes`, `partial`, `plugin` (with a plugin for the app), `planned` or `no` |
 | `source` | `extracted` for words read from the project's pages, by you or by an AI. `author` when you make the app. `upstream` for the project's own metadata, such as its GitHub topics or description. `maintainer` is for BloodBath's maintainers |
 | `evidence` | An https page in the app's GitHub repository, or on a site listed in `sites`, at most 300 characters. Link to a commit rather than a branch |
-| `quote` | The words on that page, word for word, on one line of at most 240 characters. Needed unless `source = "maintainer"`. A [proof claim](#proof-status) always needs one |
+| `quote` | The words on that page, word for word, on one line of at most 240 characters. Needed unless `source = "maintainer"`. A `no` always needs one |
 | `checked` | The day a person opened the page and agreed, as `YYYY-MM-DD`. Leave it out otherwise |
 | `note` | Optional: one plain line of at most 240 characters |
 | `os` | Optional: the systems it holds on when not all (`windows`, `macos`, `linux`) |
@@ -258,9 +215,11 @@ kind = "application"         # or "library" / "framework": searchable, never ins
 unofficial = "Instagram"     # an unofficial client of this service
 keywords = ["slides", "pptx"]  # up to 12 words people search for that the name
                              # and description don't contain
+package = "cli/package.blood"  # the program's package.blood, if not the top one
+anomaly = "bgrep"            # Anomaly's own tools only
 ```
 
-For applications, `[packages]`, `[install.windows]` and `[install.macos]` are refused. BloodBath offers one file of an app, the Linux x86-64 one it read and scanned ([decision 0010](docs/decisions/0010-one-app-one-file.md)), and these fields could offer a file nobody scanned. Leave them out. There is no Cargo option either ([decision 0005](docs/decisions/0005-no-cargo.md)).
+For applications, `[packages]`, `[install.windows]` and a package manager under `[install]` are refused. BloodBath offers only files it read and scanned, and these could offer one nobody scanned. There is no Cargo or build-from-source option ([decision 8](docs/decisions/README.md#8-no-build-from-source)).
 
 ### Alternatives
 
@@ -288,23 +247,26 @@ Be honest. Don't claim an app is better because it is written in Blood.
 
 An unofficial client of someone else's service must set `unofficial` to the service's name. Say in its notes what users risk, such as their account being restricted.
 
+### Anomaly's tools
+
+Anomaly releases its own tools on its own site, not on GitHub. `anomaly = "<tool>"` reads `https://anoma.ly/release/<tool>/cli/stable.json` instead of GitHub's latest release. It is only for repositories owned by `anomalyco`, without `package`; these may share a repository. Stars and license still come from GitHub.
+
 ### Platform overrides
 
-When BloodBath can't match an app's release files on its own, add `[install.linux]`.
+When BloodBath can't match an app's release files on its own, add `[install.linux]` or `[install.macos]`.
 
 | `type` | Means |
 |---|---|
 | `github-release` | Pick from the latest release; narrow it with `asset_pattern` |
-| `zip`, `tar.gz`, `tar.xz`, `binary`, `appimage`, `dmg`, `pkg`, `msi`, `exe`, `deb`, `rpm` | The same, but the file must be this format. On Linux x86-64 only `zip`, `tar.gz`, `tar.xz` and `binary` pass the [Blood check](#rules) |
-| `url`, or a format above with `url` | Download a fixed HTTPS URL. An application needs `sha256` with it |
-| `homebrew`, `homebrew-cask`, `winget`, `scoop`, `flatpak`, `apt`, `dnf`, `pacman` | Use that package manager, with `package`. On Linux this leaves nothing to check, so the app is refused |
+| `zip`, `tar.gz`, `tar.xz`, `binary` | The same, but the file must be this format |
 
 ```toml
 [install.linux]
 type = "github-release"
-asset_pattern = "example-*-linux-x86_64.tar.gz"   # wildcards * and ?, any case
-arches = ["x86_64"]                               # when the file names don't say
+asset_pattern = "example-*-linux-*.tar.gz"   # wildcards * and ?, any case
 ```
+
+`[install.linux]` covers both Linux x86-64 and ARM64, so a pattern must match the files of both. `arches = ["x86_64"]` says what a file is when its name does not; it leaves ARM64 without a file.
 
 An override is the only source used on that system: if the release has no matching file, the install stops instead of trying package managers.
 
@@ -321,19 +283,8 @@ cargo test --workspace                                     # before you finish
 
 The app needs `libxkbcommon-dev` and `libwayland-dev` on Linux.
 
-### Branches
-
-| Branch | What it holds |
-| --- | --- |
-| `develop` | Our work. Work here |
-| `upstream` | Rustyard as renamed by the import script. Generated, never edited by hand |
-| `main` | Not for direct work |
-
-See [Taking a newer Rustyard](docs/guides/upstream-sync.md).
-
 ### Rules
 
-- **Keep merges easy.** Put Blood-specific code in few, separate files.
 - **Keep it small.** A new dependency, module or abstraction needs a reason a reviewer can check.
 - **Test lightly.** Keep tests that guard real behaviour.
 - **No AI decides installs.** Discovery and installation follow fixed rules.
