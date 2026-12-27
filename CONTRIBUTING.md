@@ -26,10 +26,11 @@ BloodBath has not launched. This guide says how adding an app and changing the c
 
 Blood is recognised from the released program, not from GitHub's language list: Blood's compiler leaves a mark in Linux and Mac programs ([decision 2](docs/decisions/README.md#2-recognise-blood-from-the-program)). Windows programs and WebAssembly carry none, so Windows downloads are not offered, and neither are downloads for Intel Macs.
 
-The registry downloads each system's file and reads its programs without running them. A file it cannot open (an AppImage, `.deb`, `.rpm`, `.dmg`, `.pkg` or another format) or with no program that Blood compiled is left out. The app is refused when:
+The registry downloads each system's file and reads its programs without running them. A file it cannot open (an AppImage, `.deb`, `.rpm`, `.dmg`, `.pkg` or another format), or with no program that Blood compiled for that system, is left out. So a Mac app released only as a `.dmg` is not offered. The app is refused when:
 
 - no file is left. A package manager package does not count,
-- a program in it has a name BloodBath does not accept.
+- a program in it has a name BloodBath does not accept,
+- one file is picked for two systems and Blood compiled it for only one of them. Say which with [`arches`](#platform-overrides).
 
 A download that unpacks to more than 1 GiB, or a program over 256 MB, gets no answer, so that release is not offered. An app that was already listed keeps its previous release when a new one fails, and a maintainer is told. A `library` or `framework` is never installed, so it is not checked this way.
 
@@ -93,6 +94,8 @@ A pull request that adds an app is checked in this order:
 | Sandbox run | The Linux x86-64 programs, run with no network and fake credentials. An app with no Linux x86-64 download is not run | No |
 | Source review | Claude reads the source at the release tag for signs of malware | Yes |
 
+Anomaly's feed does not say which source a release was built from, so for those tools a maintainer decides.
+
 On VirusTotal a file is **clean** when Microsoft Defender finds nothing and at most two other engines flag it. It is **flagged** when Defender flags it or more than two other engines do. In this check, a file that only Defender flags goes to a maintainer, and any other flagged file fails. The registry also refuses a flagged release, so listing one that only Defender flags needs an [`[[accept]]`](#maintainers) with the file's `sha256`. The version alone is not enough.
 
 What does not stop a listing is noted for the reader and the maintainer. The checks read the source and download the files. None of them builds the code.
@@ -111,12 +114,14 @@ A Blood project can limit what its programs may reach with the `caps` list in it
 
 | Label | What the project's `package.blood` says |
 | --- | --- |
-| Limited access | It sets `caps`, without `Process`, has no `ffi`, gives no dependency `allow_ffi`, and every program in the download is Blood's |
-| Partly limited | It sets `caps`, but one of those four does not hold |
+| Limited access | It sets `caps` without `Process`, has no `ffi`, gives no dependency `allow_ffi` and uses no other package of its own project, and every program in the download is Blood's |
+| Partly limited | It sets `caps`, but one of those does not hold, or native code is approved elsewhere in the project |
 | Full access | It sets no `caps`. That is common, and not a sign of anything bad |
-| Access unknown | BloodBath could not read it. This includes apps from Anomaly's feed |
+| Access unknown | BloodBath could not read it, or does not understand what is written, such as a raw string. This includes apps from Anomaly's feed |
 
-The label is **not a sandbox**, BloodBath does not repeat the compiler's check, and other packages in the same project may allow more. It never blocks an install. Only applications have one.
+Native code may also be approved outside the app's own file: in a `workspace.blood` beside it or in a folder above, or in the `package.blood` beside that `workspace.blood`, such as the one at the root. The registry reads those too, and such an app is Partly limited. A dependency counts as a package of the same project unless its `source` is `.Blood` or `.Git`.
+
+The label is **not a sandbox**, and BloodBath does not repeat the compiler's check. It never blocks an install. Only applications have one.
 
 When the program is not made by the package in the top folder, name its file in the manifest with `package = "path/package.blood"`.
 

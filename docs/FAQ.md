@@ -18,7 +18,7 @@ A free, open-source app store and package manager for programs written in [Blood
 
 ## Can I use it yet?
 
-Only by [building it from source](INSTALL.md). Nothing is released and no catalogue is published online. The first catalogue is in progress ([plan](plan/README.md)).
+Only by [building it from source](INSTALL.md). Nothing is released and no catalogue is published online. A build from source carries a first catalogue of 36 apps, none of them scanned ([plan](plan/README.md)).
 
 ## Is it made by Anomaly?
 
@@ -50,11 +50,11 @@ A Blood project can limit what its programs may use, such as files or the networ
 | Label | In plain words |
 |---|---|
 | Limited access | The project limits what the app may use, and the label's note lists it |
-| Partly limited | There is a limit, but the app can start other programs, has native code or has a program that is not Blood's |
+| Partly limited | There is a limit, but the app can start other programs, has native code, uses other packages of its project or has a program that is not Blood's |
 | Full access | The project sets no limit. That is common, and not a sign of anything bad |
 | Access unknown | BloodBath could not read it. That is not the same as full access |
 
-It is not a sandbox, BloodBath has not repeated the compiler's check, and no label means the app is free of bugs or safe to run.
+It is not a sandbox, BloodBath has not repeated the compiler's check, and no label means the app is free of bugs or safe to run. No app in the catalogue is Limited access today.
 
 ## Why does it warn about my processor?
 

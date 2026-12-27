@@ -17,14 +17,13 @@ Details for working on BloodBath's code. Start with [CONTRIBUTING.md](../CONTRIB
 | `.github` | The workflows, the issue forms and the scripts the workflows call ([Workflows](#workflows)) |
 | `site` | The website's stylesheet, pictures, fonts, the OpenAPI file and `theme.js`, which sets a picked theme before the page is drawn |
 | `packaging` | The `.deb` and `.rpm` builds. [packaging/README.md](../packaging/README.md) describes the release files |
-| `tools` | `upstream/rebrand.py`, which made this tree from RattleYard, and `brand`, which draws the artwork |
+| `tools` | `upstream/rebrand.py`, the name check below, and `brand`, which draws the artwork |
 
 `cargo xtask` tasks:
 
 - `set-version <version>`: writes a new version number.
 - `packages`: builds the `.deb` and `.rpm` ([packaging/README.md](../packaging/README.md)).
-- `e2e <path-to-bloodbath>`: searches for, installs, updates and removes real apps with a built BloodBath, and runs `transfuse`. It downloads from GitHub and never starts an installed program. `replace` and `restore` are tried only when `CI` is set, as it is in the CI workflow, because they edit your shell profile. Set `BLOODBATH_HOME` to keep it away from your own installs.
-- `macos-app`: builds the macOS app bundle, below.
+- `e2e <path-to-bloodbath>`: searches for, installs, updates and removes real apps with a built BloodBath, and runs `transfuse`. It installs on Linux only; elsewhere it stops after the search. It downloads the apps and never starts an installed program. `replace` and `restore` are tried only when `CI` is set, as it is in the CI workflow, because they edit your shell profile. Set `BLOODBATH_HOME` to keep it away from your own installs.
 - `site-web`: builds the website's browser code as WebAssembly: `site` for every page, and `home`, with the search, for the front page.
 - `release-thanks <range>`: writes release notes that thank contributors from outside.
 
@@ -60,17 +59,13 @@ The Worker workflow is there to check it.
 
 Tokio is not a direct dependency: background work in the app runs on short-lived threads.
 
-## macOS app bundle
-
-`cargo xtask macos-app` builds a macOS app bundle, ad-hoc signed unless `MACOS_SIGN_IDENTITY` is set.
-
 ## Workflows
 
 The files are in `.github/workflows/`. Publishing, deploying, scheduled runs and the New app check of a pull request sleep until the repository variable `BLOODBATH_LIVE` is `true` ([decision 7](decisions/README.md#7-asleep-until-launch)). The website also needs `BLOODBATH_SITE`. Each workflow that sleeps can still be started by hand.
 
 | Workflow | What it does | Before launch, by itself |
 | --- | --- | --- |
-| CI | Format, lints, tests, manifest validation, the name check, size and start-time budgets, `cargo xtask e2e` and the Linux packages | Runs |
+| CI | Format, lints, tests, manifest validation, the name check, size and start-time budgets, `cargo xtask e2e` and the Linux packages on x86-64; tests of `bloodbath-core` and `bloodbath` on Linux ARM64 and macOS | Runs, all three |
 | Dependencies | `cargo deny` | Runs on changes, not weekly |
 | Workflows | Checks that actions are pinned to commits | Runs |
 | Registry | Builds and publishes the index | Builds on pull requests, publishes nothing |
@@ -82,9 +77,7 @@ The files are in `.github/workflows/`. Publishing, deploying, scheduled runs and
 
 ## Releases
 
-Nothing has been released. Downloads are planned for Linux x86-64, Linux ARM64 and Macs with Apple silicon (unsigned).
-
-The Release workflow builds the downloads and their checksums and puts them in a draft that a maintainer publishes by hand. The version is the one in `Cargo.toml`. It embeds the published index and fails without one. The [launch guide](guides/launch.md#10-make-the-first-release) has the steps for the first release.
+Nothing has been released. The Release workflow builds for Linux x86-64, Linux ARM64 and Macs with Apple silicon (not signed or notarized), each on a machine of its own system, and puts the files and their checksums in a draft that a maintainer publishes by hand. [packaging/README.md](../packaging/README.md) lists them. The version is the one in `Cargo.toml`. It embeds the published index and fails without one. The [launch guide](guides/launch.md#10-make-the-first-release) has the steps for the first release.
 
 ### The embedded index
 

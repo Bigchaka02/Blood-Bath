@@ -9,6 +9,7 @@ BloodBath is early and not launched. Pages that mention a website, an API addres
 | [Plan](plan/README.md) | Objective, steps and their state, what is left before a launch |
 | [Decisions](decisions/README.md) | What was chosen, why, and what was rejected |
 | [Changelog](changelog.md) | What BloodBath changed against RattleYard |
+| [Reviews](reviews/README.md) | What the reviews found, how it was closed and what is open |
 | [Product](PRODUCT.md) | Who it is for, what it shows, its principles and brand |
 | [Architecture](architecture/README.md) | Crates, data flow, and where the Blood-specific code is |
 

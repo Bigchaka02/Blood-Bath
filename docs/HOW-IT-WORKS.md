@@ -32,7 +32,7 @@ registry/apps/*.toml ──(GitHub Actions)──▶ index.json ──(one condi
 
 ### Compiled by Blood
 
-The registry looks at the released program, not at GitHub's language list ([decision 2](decisions/README.md#2-recognise-blood-from-the-program)). It downloads the file of each system, checks its published SHA-256 when there is one, unpacks it and reads each program it would put on PATH. Blood's compiler leaves a mark in Linux and Mac programs. Nothing is run. The answer is reused only while the release, the download and the program list stay the same.
+The registry looks at the released program, not at GitHub's language list ([decision 2](decisions/README.md#2-recognise-blood-from-the-program)). It downloads the file of each system, checks its published SHA-256 when there is one, unpacks it and reads each program it would put on PATH. Blood's compiler leaves a mark in Linux and Mac programs, and a program counts only on the system it was compiled for. Nothing is run. The answer is reused only while the release, the download and the program list stay the same.
 
 | Kind | Meaning | In records |
 |---|---|---|
@@ -173,7 +173,7 @@ No install checks have run for BloodBath. The workflow sleeps until [launch](gui
 
 The [Compat workflow](../.github/workflows/compat.yml) is made to check that what BloodBath offers installs and starts. It installs each application that is due a test, into a folder of its own, from the same file and with the same checks as `bloodbath install`, and starts each program once with `--version` (then `--help`). A program counts as started unless the system could not load it, it crashed, or there was nothing to run. An application also fails when the index is wrong about whether Blood compiled a program. This does not show that the application works.
 
-An application is due a test when no test describes the release offered now: each new release, or a file replaced under the same version. A failed test is repeated after a week. Only Linux x86-64 is tested.
+An application is due a test when no test describes the release offered now: each new release, or a file replaced under the same version. A failed test is repeated after a week. It runs on Linux x86-64, Linux ARM64 and Apple silicon, each on a machine of its own.
 
 Results are published as `compat.json` on the `registry` release, and the Registry workflow puts those that describe the offered release in the index. The app, `bloodbath info`, the website, the data files and the MCP servers show them. Installing an application that failed on your platform says so before you approve it. A failed test is a label and nothing more.
 
@@ -203,7 +203,7 @@ Finds programs you already have that a Blood application can replace. It looks f
 
 ## Updates
 
-Auto-update is per application and off unless you turn it on (My apps has a checkbox). Only verified downloads install on their own; an unverified one still asks. BloodBath runs no background service, so automatic updates happen when the app starts and while it is open (it looks once an hour), or when a scheduler you set up runs `bloodbath update --auto`.
+Auto-update is per application and off unless you turn it on (My apps has a checkbox). Only verified downloads install on their own; an unverified one still asks. BloodBath runs no background service, so automatic updates happen when the app starts and while it is open (it looks once an hour), or when a scheduler you set up runs `bloodbath update --auto`. A release with no file for your system is not offered as an update.
 
 BloodBath can also update itself: it looks at this repository's releases, checks the download's checksum and that it starts, then replaces its own copy. It asks first unless you turn on "Update BloodBath automatically" in Settings. There are no releases yet.
 
@@ -274,8 +274,10 @@ Set `BLOODBATH_HOME` to keep everything in one directory (portable mode). `blood
 
 - **Nothing is published.** There is no release, registry download, website or API.
 - **No Windows or Intel Mac apps.** Their programs are not listed. On Windows, use BloodBath inside WSL2.
+- **A Mac app released only as a `.dmg` is not offered**, because the registry cannot open it.
+- **Linux ARM64 search shows too much.** It also lists apps that have only x86-64 files, and installing one ends in an error.
 - **Signatures are not verified**, only checksums.
-- **The checks have not run.** No VirusTotal scan, source review, sandbox run or Compat install test has been done for BloodBath. The sandbox and the install test are built for Linux x86-64 only.
-- **Access is what the project says.** BloodBath does not repeat the compiler's check, and it is not a sandbox.
+- **The checks have not run.** No VirusTotal scan, source review, sandbox run or Compat install test has been done for BloodBath. The sandbox is built for Linux x86-64 only.
+- **Access is what the project says.** BloodBath does not repeat the compiler's check, and it is not a sandbox. No app in the catalogue is Limited access today.
 - **Transfuse can miss programs** that its [list](../registry/incumbents.toml) does not name.
-- **Some logos are missing.** An app with none shows a letter until its manifest names an `icon`.
+- **19 of the 36 apps have no icon.** An app with none shows a letter until its manifest names an `icon`.

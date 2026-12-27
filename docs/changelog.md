@@ -8,8 +8,13 @@ What BloodBath changed against [RattleYard](https://github.com/Bigchaka02/Rattle
 
 ### Names and look
 
-- The tree was written from RattleYard by `tools/upstream/rebrand.py`: RattleYard is BloodBath, Rattle is Blood, Molt is Transfuse, and Mojave green is blood red.
+- The tree was written from RattleYard by a script: RattleYard is BloodBath, Rattle is Blood, Molt is Transfuse, and Mojave green is blood red. The script is gone; `tools/upstream/rebrand.py` now only checks that no old name is left.
+- A new logo and art: taps filling bathtubs, on the website and in the window.
 - RattleYard's catalogue, documents of its own history and import from Rustyard were left out.
+
+### Catalogue
+
+- The first 36 apps.
 - Credits name RattleYard and Rustyard ([NOTICE.md](../NOTICE.md)).
 
 ### Blood programs
@@ -21,7 +26,14 @@ What BloodBath changed against [RattleYard](https://github.com/Bigchaka02/Rattle
 ### Platforms and processors
 
 - One file each for Linux x86-64, Linux ARM64 and Macs with Apple silicon, each read and scanned before it is offered. RattleYard listed Linux x86-64 only.
+- A program counts only on the system Blood compiled it for.
+- Files and updates are offered only on the system they are for.
 - A processor without AVX2 is warned before installing instead of refused.
+
+### Releases and workflows
+
+- The Release workflow builds for Linux x86-64, Linux ARM64 and Apple silicon. The universal Mac bundle is gone.
+- CI also tests on Linux ARM64 and macOS, and Compat installs apps on all three systems.
 
 ### Access label
 
@@ -30,6 +42,7 @@ What BloodBath changed against [RattleYard](https://github.com/Bigchaka02/Rattle
 - The `access` field of app records replaces `proof`, and the website page `/access/` replaces `/proofs/`.
 - Claims no longer name a release, and the stale-claim reports are gone.
 - Manifests can name the `package.blood` of their program with `package`.
+- An app that uses other packages of its project, or whose project approves native code elsewhere, is Partly limited.
 
 ### Anomaly's tools
 

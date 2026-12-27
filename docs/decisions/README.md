@@ -14,7 +14,7 @@
 
 ## 1. Fork RattleYard by script
 
-**Chosen.** `tools/upstream/rebrand.py` turned a RattleYard checkout into the tree BloodBath started from, with tables of names and colours. Its `--check` fails when an old name is left where it does not belong; CI runs it.
+**Chosen.** A script, `tools/upstream/rebrand.py`, turned a RattleYard checkout into the tree BloodBath started from, with tables of names and colours. It was removed after that use, and git keeps it. What is left in the file is `--check`, which fails when an old name is left where it does not belong; CI runs it.
 
 **Why.** RattleYard already does this job for Rattle, and RattleYard is itself a fork of Rustyard.
 
@@ -30,7 +30,7 @@
 
 ## 3. Three platforms, one file each
 
-**Chosen.** Linux x86-64, Linux ARM64 and Macs with Apple silicon. The index keeps one file of an app's release for each, and every one is downloaded, read and scanned before it is offered. A file with no Blood program is left out, and an app with no file left is refused. When a file cannot be looked at, or VirusTotal is not done with it, the app keeps its previous release.
+**Chosen.** Linux x86-64, Linux ARM64 and Macs with Apple silicon. The index keeps one file of an app's release for each, and every one is downloaded, read and scanned before it is offered. A program counts only on the system Blood compiled it for. A file with no Blood program is left out, and an app with no file left is refused. When a file cannot be looked at, or VirusTotal is not done with it, the app keeps its previous release.
 
 **Why.** Blood officially supports these three, many apps ship all three, and some only macOS.
 
@@ -46,7 +46,7 @@
 
 ## 5. An access label read from the project
 
-**Chosen.** The registry reads the app's `package.blood` at the release's tag: its `caps` list, whether it has `ffi`, and whether a dependency is given `allow_ffi`. From that comes **Limited access**, **Partly limited**, **Full access** or **Access unknown** ([what each means](../../CONTRIBUTING.md#what-an-app-may-use)). Blood's compiler checks the limit; BloodBath does not repeat the check, and it is not a sandbox.
+**Chosen.** The registry reads the app's `package.blood` at the release's tag: its `caps` list, whether it has `ffi`, whether a dependency is given `allow_ffi` and whether it uses other packages of its own project. For an app that would be limited it also looks for `allow_ffi` in each `workspace.blood` beside or above that file, and in the `package.blood` beside one. What it does not understand as Blood does, such as a raw string, makes the access unknown. From that comes **Limited access**, **Partly limited**, **Full access** or **Access unknown** ([what each means](../../CONTRIBUTING.md#what-an-app-may-use)). Blood's compiler checks the limit; BloodBath does not repeat the check, and it is not a sandbox.
 
 **Why.** Blood has no proofs; `caps` is its comparable promise. A label read at each release does not go stale.
 

@@ -1,138 +1,109 @@
 # BloodBath
 
-Software written in Blood, ready to run.
+BloodBath is an app store and package manager for programs written in [Blood](https://github.com/anomalyco/blood), the systems language by Anomaly. You search by the program you already use, see what can replace it, and install, update or remove it, in a window or on the command line.
 
-BloodBath is an app store and package manager for programs made with [Blood](https://github.com/anomalyco/blood), Anomaly's systems language. You search by the program you already use, see what can replace it, and install, update or remove it.
+![BloodBath: software written in Blood, ready to run.](docs/assets/hero.png)
 
-**Early. Not launched. Unofficial.** BloodBath is not affiliated with or endorsed by Anomaly or by Rustyard's makers.
+**Unofficial: not affiliated with Anomaly or Rustyard's makers.**
 
-## State
+## Status
 
-As of 24 December 2026:
+**Not launched.**
 
-- Nothing is released, published or deployed. There are no downloads and no website.
-- The code is [Rustyard](https://github.com/rustyardorg/rustyard) v0.49.1, renamed, with Blood's rules added: recognising Blood programs, refusing processors that cannot run them, and proof labels.
-- A first catalogue of [13 apps](#the-first-13-apps) is built into the program. You can install them from a source build.
+- There is no release, no website and no published index.
+- The index in this repository, which a build from source carries, is **unscanned**: no app in it has been through VirusTotal, a source review or a sandbox.
+- The workflows have not run on this code, and neither have the Mac and Linux ARM64 builds.
+- Blood itself is early pre-alpha.
 
-The [plan](docs/plan/README.md) has the steps and what is left.
+The [plan](docs/plan/README.md) says what is left before a launch.
 
-## The first 13 apps
+## What you can do with it
 
-| App | What it is | Replaces | Proof label |
-|---|---|---|---|
-| bob | 3D models from scripts | Blender (in part), OpenSCAD (in part) | No proofs |
-| gz | Compresses and unpacks `.gz` files | gzip (in part), pigz (in part) | Proofs checked |
-| lastcopy | Finds identical files and moves copies to quarantine | fdupes (in part), dupeGuru (in part) | Proofs checked |
-| Mojian | Markdown viewer and printer, with a window | Typora (in part) | Partly proved |
-| plotlet | Turns a table of text into a PNG or SVG chart | Matplotlib (in part), gnuplot (in part) | Proofs checked |
-| rablog | Static blog from Markdown | Hugo (in part), Jekyll (in part) | No proofs |
-| ratshade | Renders 3D model files to pictures | MeshLab (in part) | Proofs checked |
-| blood-mermaid | Mermaid diagrams to SVG and PNG | Mermaid CLI (in part) | No proofs |
-| plot (`blood-plot`) | Charts from text | Matplotlib (in part) | Proofs unknown |
-| bloodtape | Animated terminal pictures | VHS (in part) | Proofs unknown |
-| rjq | JSON filter that runs jq programs | jq | Proofs checked |
-| spex | Cleans up pixel art and makes sprite sheets | Aseprite (in part) | Proofs checked |
-| strictpatch | Exact search-and-replace edits | patch (in part) | Proofs checked |
+| | |
+|---|---|
+| Find a replacement | Search by the program you use, such as `jq` or `grep` |
+| Install, update, uninstall | Into your user account. Uninstalling removes only what BloodBath put there |
+| Take over a command | `replace` makes the old name open the new app, and `restore` undoes it. The old program stays |
+| Transfuse | Lists the programs on your computer that have a Blood alternative |
+| Use a window | The same store as a desktop app |
+| Serve others | A website, a REST API and MCP servers (written, not deployed) |
 
-7 are labelled Proofs checked, 1 Partly proved, 3 No proofs and 2 Proofs unknown. A label is the project's own claim about one release, not a test by us. All are native Blood programs except Mojian, which is mixed. All are labelled **New project**.
+## Try it
 
-Every file was matched to its release and SHA-256. The installs were tested end to end on one Linux machine. **We never started or vetted any of the programs.**
-
-## Example session
-
-Trimmed, and written from the command line's code rather than recorded. `…` marks lines or values left out.
-
-```text
-$ bloodbath search jq
-rjq            Filters and reshapes JSON on the command line, running…           drop-in for jq, proofs checked
-
-$ bloodbath transfuse
-jq (/usr/bin/jq)
-  → rjq          Drop-in                available
-…
-
-$ bloodbath install rjq
-rjq 0.3.0
-  Download rjq-v0.3.0-x86_64-unknown-linux-blood.tar.gz (1.2 MB) from github.com and install it for your user account.
-  Verified: publisher checksum
-  New project: on GitHub since December 2026. Few people use it yet, so a bad release may go unnoticed for a while.
-  …
-Install rjq? [y/N] y
-  …
-rjq 0.3.0 installed.
-  Verified: publisher checksum
-  Run it with: rjq
-
-$ bloodbath replace rjq
-  The old program stays installed. Undo with `bloodbath restore rjq`.
-Make jq open rjq in your terminals? [y/N] y
-In new terminals, `jq` now opens rjq.
-
-$ bloodbath restore rjq
-In new terminals, `jq` opens the original again. rjq is still installed.
-
-$ bloodbath uninstall rjq
-Uninstall rjq 0.3.0? [y/N] y
-rjq uninstalled (… items removed).
-```
-
-Until the catalogue is published online, BloodBath may also say that it could not refresh it and is using the built-in one.
-
-## Install
-
-The only way today is to build from source on Linux (on Windows, in WSL2). You need Rust 1.89 or later and git.
+Building from source is the only way today. You need Rust 1.89 or later and git. On Windows, use WSL2. The code is not on `main` until the [first merge](docs/guides/launch.md#1-put-the-code-on-main); until then, clone the branch with `-b claude/zealous-goodall-dd6m8k`.
 
 ```bash
-git clone --branch develop https://github.com/Bigchaka02/Blood-Bath
+sudo apt install libxkbcommon-dev libwayland-dev   # Linux only: for the window
+git clone https://github.com/Bigchaka02/Blood-Bath
 cd Blood-Bath
-
-# The desktop app and the command line (needs libxkbcommon-dev and libwayland-dev)
-cargo build --release --locked -p bloodbath
-
-# Or the command line only
-cargo build --release --locked -p bloodbath --no-default-features
+cargo build --locked -p bloodbath
 ```
 
-The `develop` branch is not on GitHub yet, and the repository is private. [Install](docs/INSTALL.md) says what works before and after the first merge.
+A temporary `HOME` keeps your own files out of it:
 
-The program is `target/release/bloodbath`. Run `target/release/bloodbath --help` for the commands. No catalogue is published online yet; the program uses the one built into it. More in [Install](docs/INSTALL.md).
+```console
+$ HOME=$(mktemp -d) target/debug/bloodbath search jq
+bjq            Runs jq filters over JSON files, with jq's options and…   13003★  drop-in for jq, access unknown
+uq             Queries, edits and converts YAML, JSON, XML, TOML and …      15★  similar for jq, full access
 
-The first release will be for Linux x86-64. On Windows that means WSL2. macOS may come later, if at all.
+$ HOME=$(mktemp -d) target/debug/bloodbath info bloodtop
+bloodtop (Application)
+  …
+  Built with: Blood only
+  Full access: The project sets no limit, so the app may use everything your account can. That is common, and not a sign of anything bad.
+  …
+  Install:    Download bloodtop-v0.5.1-linux-x86_64.tar.gz (0.5 MB) from github.com and install it for your user account. (Verified: publisher checksum)
 
-## What it is built to do
+$ HOME=$(mktemp -d) target/debug/bloodbath transfuse
+…
+grep (/usr/bin/grep)
+  → bgrep        Similar                available
+      Takes ripgrep's flags, not grep's.
+…
+jq (/usr/bin/jq)
+  → bjq          Drop-in                available
+  → uq           Similar                available
+      Some parts of jq's language are missing.
+…
 
-| Job | How |
-|---|---|
-| Find a replacement | Search by the name of a program you use, such as `grep` |
-| Install, update, remove | From the desktop app or the command line |
-| Take over an old command name | `bloodbath replace`, undone with `bloodbath restore` |
-| Scan this computer | `bloodbath transfuse` lists programs that have a Blood alternative |
-| Serve scripts and agents | A website, a REST API and MCP servers (none deployed yet) |
+$ HOME=$(mktemp -d) target/debug/bloodbath list
+Nothing installed yet. Try `bloodbath search jq`.
+```
 
-## What it lists
+bjq is one of Anomaly's own tools, so its stars are those of the whole Blood repository. `target/debug/bloodbath --help` lists every command. More in [Install](docs/INSTALL.md).
 
-An app is listed when:
+## What it checks before offering a file
 
-- it has a public GitHub repository with an open-source license,
-- a release has a Linux x86-64 download,
-- the programs it installs were compiled by Blood. If only some were, it is labelled **Partly Blood**.
+The registry is built to do this when it publishes the index. It has not yet, as [Status](#status) says.
 
-Its manifest is data only, with no commands or scripts. See [Add an app](CONTRIBUTING.md#add-an-app).
+- It reads the release file and looks for the mark Blood's compiler leaves, for the system the file is offered on. Nothing is run.
+- VirusTotal scans the file. A flagged release is not offered unless a maintainer accepts that exact file.
+- A repository that is re-created or changes owner, or a file replaced in a release, keeps the previous release on offer until a maintainer has looked.
+- BloodBath checks the download against a checksum before installing it, and tells you when there is none.
 
-## What you should know about safety
+A new submission is also meant to get a [source review and a sandbox run](CONTRIBUTING.md#how-a-new-app-is-checked). None of this shows that a program is safe. See [security](docs/HOW-IT-WORKS.md#security).
 
-- Blood is a research preview. It is not maintained and not security audited.
-- Blood programs need an x86-64-v3 processor (AVX2). Nothing in a program checks this when it starts.
-- A build with proofs skipped gives no guarantees: even safe code can corrupt memory. A proved build rules out undefined behaviour under listed assumptions. It does not rule out bugs.
-- Each app is labelled **Proofs checked**, **Partly proved**, **No proofs** or **Proofs unknown**. It is about the Linux x86-64 file only, and is the project's own claim about one release, with a link. BloodBath does not repeat the proofs. See [what the labels mean](docs/FAQ.md#what-do-the-proof-labels-mean).
-- A matching checksum shows you got the file the project released, not that it is safe.
-- BloodBath has no account and no telemetry. See [what it sends over the network](docs/HOW-IT-WORKS.md#privacy).
-- The first apps have not been through VirusTotal, a source review or a sandbox, and we never started them. Those checks are to run before anything is public.
+## Access labels
 
-## Documentation
+A Blood project can limit what its app may use, such as files or the network, and Blood's compiler checks that limit. BloodBath shows what the project's source declares. It has not repeated the check, and it is not a sandbox.
 
-[docs/README.md](docs/README.md) lists every page. To add an app or work on the code, see [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, see [SECURITY.md](.github/SECURITY.md).
+| Label | Meaning | Apps today |
+|---|---|---|
+| Limited access | Only what the label's note lists | 0 |
+| Partly limited | There is a limit, but something in the app can go past it | 9 |
+| Full access | The project sets no limit, which is common | 17 |
+| Access unknown | BloodBath could not read it | 10 |
 
-## Credits
+[What each label requires](CONTRIBUTING.md#what-an-app-may-use).
 
-BloodBath by [Bigchaka02](https://github.com/Bigchaka02), based on [Rustyard](https://github.com/rustyardorg/rustyard) by Einar Holt, Mikkel Skretteberg, Oscar Westbye and contributors. MIT licensed: see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+## What is in the catalogue
+
+36 apps: 24 for Linux and Macs, 10 for Linux only and 2 for Macs only. Macs means Apple silicon. Linux means x86-64, and in most apps ARM64 too; 12 have no ARM64 file. One app is labelled **Partly Blood**, and 19 have no icon. An app released for Macs only as a `.dmg` is not offered.
+
+To add one, see [Add an app](CONTRIBUTING.md#add-an-app). A manifest is data only.
+
+## Documentation and credits
+
+[docs/README.md](docs/README.md) lists every page. To report a vulnerability, see [SECURITY.md](.github/SECURITY.md).
+
+BloodBath by [Bigchaka02](https://github.com/Bigchaka02), based on [RattleYard](https://github.com/Bigchaka02/RattleYard) by the same author and on [Rustyard](https://github.com/rustyardorg/rustyard) by Einar Holt, Mikkel Skretteberg, Oscar Westbye and contributors. MIT licensed: see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).

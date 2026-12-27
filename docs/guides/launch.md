@@ -8,7 +8,7 @@ None of this has been run for BloodBath. [What nobody has seen work yet](#what-n
 
 ## Before you start
 
-1. Finish the steps in the [plan](../plan/README.md). The apps must be in `registry/apps`: without them there is nothing to check or publish.
+1. Know what is open: [reviews](../reviews/README.md). The 36 apps are in `registry/apps`.
 2. Open the branch menu on the front page of `github.com/Bigchaka02/Blood-Bath`. You should see `main` and `claude/zealous-goodall-dd6m8k`, the branch with the code. If the second is missing or behind, push it from the computer that holds the code.
 
 `main` holds only the license and a stub README until stage 1.
@@ -24,6 +24,8 @@ The workflows and their **Run workflow** buttons only appear once they are on `m
 | Workflow | Job | You should see |
 |---|---|---|
 | CI | Test | Green. It downloads real apps, so it can take a while |
+| CI | Test on ubuntu-24.04-arm | Green. The first ARM64 run |
+| CI | Test on macos-15 | Green. The first Mac run |
 | Registry | build | Green |
 | Registry | publish | Skipped |
 | Dependencies | cargo-deny | Green |
@@ -33,6 +35,8 @@ The workflows and their **Run workflow** buttons only appear once they are on `m
 If one is red, open it. For a failed download, choose **Re-run failed jobs**. Otherwise do not merge; give the message to whoever works on the code.
 
 4. Choose **Merge pull request** and confirm.
+
+**CI costs from the start.** `ci.yml` does not wait for `BLOODBATH_LIVE`: its Mac and ARM64 jobs run on every pull request that changes more than documents and app manifests, and again on `main`. In a private repository the Actions minutes are billed to the account, and Mac minutes cost more than Linux ones.
 
 Afterwards CI, Dependencies and Workflows run again on `main`. Runs of Registry, Compat, Site and Worker may show as skipped. That is right: they are asleep.
 
@@ -65,7 +69,7 @@ The run is green only when every app is clear. Nothing is commented on, merged o
 | 👀 | You decide, or it did not run | Read the reason. For "Not run", check the two secret names and the run's red job |
 | ❌ | Failed | Read the app's section. Keep the app only if you understand why the check is wrong |
 
-Anomaly's own tools are not release files on GitHub, so expect the Provenance check to ask for your decision about them.
+Anomaly's own tools are not release files on GitHub, and their feed names no source. Expect to decide about Provenance and the source review for them. The sandbox runs only Linux x86-64, so the two Mac-only apps are not run.
 
 **To accept a VirusTotal false alarm**, only after you have read the file's VirusTotal page: add this to `registry/security.toml`, and put the change on `main`.
 
@@ -89,6 +93,8 @@ The index is the list that installed copies read.
 2. Tick "Start from nothing, with no published index or compatibility results to compare with" (`first_run`). Leave the other box empty.
 3. Start it. It can take a while: VirusTotal is asked 4 times a minute, and at most 72 times in one build.
 
+The 36 apps have more files than one build may ask VirusTotal about, so expect the first build to leave some apps waiting.
+
 You should see "The new index lists N applications." on the summary, and a release named **Registry index** on the Releases page. Do not delete that release: the files BloodBath reads live there.
 
 | You see | Do |
@@ -103,6 +109,8 @@ You should see "The new index lists N applications." on the summary, and a relea
 1. Open **Actions → Compat** and choose **Run workflow** on `main`.
 2. Tick "Start with no earlier results, so every application is tested again" (`first_run`). Leave the other box empty.
 3. Start it.
+
+It runs on Linux x86-64, Linux ARM64 and Mac machines. In a private repository the Mac minutes are the expensive ones.
 
 You should see "Kept N new reports." on the summary, and `compat.json` among the files of the **Registry index** release. Compat then starts Registry by itself.
 
@@ -136,8 +144,10 @@ GitHub attests where a file came from only in a public repository. If the reposi
 ## 10. Make the first release
 
 1. Open **Actions → Release** and choose **Run workflow** on `main`.
+It builds on three machines: Linux x86-64, Linux ARM64 and a Mac. None of these builds has run before.
+
 2. When it ends, the summary says "The draft of v0.1.0 is ready:" and gives a link.
-3. Read the draft. It should have the downloads, a `.sha256` file for each, and `SHA256SUMS`. [packaging/README.md](../../packaging/README.md) describes the files.
+3. Read the draft. It should have downloads for all three systems, a `.sha256` file for each, and `SHA256SUMS`. [packaging/README.md](../../packaging/README.md) lists them. The Mac programs are not signed or notarized.
 4. Choose **Publish release**. You cannot take back downloads people have made.
 5. Run **Actions → Registry**, nothing ticked. Installed copies learn of a new version from the index.
 
@@ -194,5 +204,6 @@ A green run that says "CLOUDFLARE_API_TOKEN is not set: not deploying." deployed
 | Real answers from VirusTotal and Claude | Stages 3 and 4 |
 | The sandbox and the install tests with the real apps | Stages 3 and 5 |
 | Attestations | Stage 4 or 9 |
-| The builds and the draft release | Stage 10 |
+| The ARM64 and Mac tests | Stage 1 |
+| The builds for all three systems and the draft release | Stage 10 |
 | GitHub Pages and the Worker | The website part |

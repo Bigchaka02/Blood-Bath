@@ -10,16 +10,18 @@ Do for [Blood](https://github.com/anomalyco/blood) what RattleYard does for Ratt
 |---|---|---|
 | 1. Import | RattleYard renamed by script | Done |
 | 2. Blood rules | Recognising Blood programs, three platforms, the processor warning, the access label, Anomaly's release feed | Done |
-| 3. First catalogue | The first apps in the registry | In progress |
-| 4. Brand, website, workflows | New logo and art, BloodBath's own downloads for Linux x86-64, Linux ARM64 and Apple silicon Macs, website and workflows that say what is true of BloodBath | Next |
-| 5. Reviews | Findings and their fixes | To do |
-| 6. Docs and final check | Documentation, README, a last run of everything | To do |
+| 3. First catalogue | 36 apps in the registry | Done |
+| 4. Brand, website, workflows | New logo and art, BloodBath's own builds for Linux x86-64, Linux ARM64 and Apple silicon Macs, website and workflows that say what is true of BloodBath | Done |
+| 5. Reviews | [Findings and their fixes](../reviews/README.md) | Done |
+| 6. Docs and final check | Documentation, README, a last run of everything | Done |
+
+What is left is the launch. None of the workflows has run on this code, so neither have the Mac and ARM64 builds.
 
 The [decisions](../decisions/README.md) say what was chosen and why. The [changelog](../changelog.md) says what differs from RattleYard.
 
 ## Before a launch
 
-Nothing is published or deployed. Steps 3 to 6 come first. Then the [launch guide](../guides/launch.md), in order:
+Nothing is published or deployed. Follow the [launch guide](../guides/launch.md). In short:
 
 1. Put the code on `main`.
 2. Add the VirusTotal and Anthropic keys.

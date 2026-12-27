@@ -2,7 +2,7 @@
 
 The registry is the list of applications behind BloodBath: each one, the programs it replaces and how to install it. It is kept in this repository and changed through pull requests.
 
-Nothing is published yet, and the first catalogue is in progress.
+Nothing is published yet. The repository holds the first 36 apps, and no app has been scanned.
 
 ```
 registry/apps/*.toml ──▶ Registry workflow ──▶ index.json ──▶ BloodBath app and command line
@@ -30,7 +30,7 @@ alternatives_to = ["jq"]
 category = "terminal"
 ```
 
-Description, license, releases and download files come from GitHub. Anomaly's own tools take their release from Anomaly's feed. Every field is in the [manifest reference](../CONTRIBUTING.md#manifest-reference), and [Add an app](../CONTRIBUTING.md#add-an-app) has the rules.
+Description, license, releases and download files come from GitHub. Anomaly's own tools take their release from Anomaly's feed; they share one repository, so the stars shown for them are those of the whole Blood repository. Every field is in the [manifest reference](../CONTRIBUTING.md#manifest-reference), and [Add an app](../CONTRIBUTING.md#add-an-app) has the rules.
 
 ## What is checked
 

@@ -35,7 +35,7 @@ Nothing is published yet, so the arrows into the index and from the index outwar
 | Stage | What happens | Code |
 |---|---|---|
 | Read the manifest | Parsed and validated. Unknown fields are refused. Claims are checked against `features.toml` | `core`: `manifest.rs`, `features.rs` |
-| Look it up | Repository, license, funding, newest release, which file each platform gets, and the project's `package.blood` | `bloodbath-registry`: `resolve.rs`, `release_files.rs`; `core`: `assets.rs`, `access.rs`, `anomaly.rs` |
+| Look it up | Repository, license, funding, newest release, which file each platform gets, and the project's `package.blood`, with the files around it that can allow native code | `bloodbath-registry`: `resolve.rs`, `release_files.rs`; `core`: `assets.rs`, `access.rs`, `anomaly.rs` |
 | Check it is Blood | Each platform's file is downloaded, its programs are read, not run, and VirusTotal is asked | `bloodbath-registry/compiled.rs`, `core/blood.rs` |
 | Check the build and hold changes | Where the files were built; suspicious upstream changes keep the previous release | `verified.rs`, `reconcile.rs` |
 | Publish | One `index.json`. A copy of the committed one is built into the program | `bloodbath-registry/build.rs`, `core/build.rs` |
@@ -57,7 +57,8 @@ Nothing is published yet, so the arrows into the index and from the index outwar
 | `crates/core/src/bin/bloodbath-registry/compiled.rs` | The registry's and New app check's "Compiled by Blood", and `inspect` |
 | `crates/core/tests/data/elf/` | Real programs cut down, for the tests |
 | `crates/core/src/credits.rs` | Who makes BloodBath and what it is based on |
-| `tools/upstream/rebrand.py`, `tools/brand/` | The import from RattleYard, and the artwork |
+| `tools/upstream/rebrand.py` | Fails when a name of RattleYard or Rustyard is left where it does not belong |
+| `tools/brand/` | Draws the artwork |
 
 ### Other files that hold Blood rules
 
