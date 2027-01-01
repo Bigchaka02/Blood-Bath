@@ -584,6 +584,16 @@ pub(super) fn place(
             );
         }
         if fs::symlink_metadata(&link).is_ok() && !owned(&link) {
+            let other = receipts::load_all(paths)
+                .into_iter()
+                .find(|o| o.id != r.id && o.executables.contains(&link));
+            if let Some(other) = other {
+                bail!(
+                    "{} has a command with the same name, {name}. Remove {} first to install this one.",
+                    other.name,
+                    other.name
+                );
+            }
             bail!(
                 "{} already exists and was not installed by BloodBath, so BloodBath will not overwrite it.",
                 link.display()

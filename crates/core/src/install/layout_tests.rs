@@ -107,6 +107,27 @@ fn the_exact_name_wins_over_a_similar_one() {
 }
 
 #[test]
+fn an_app_whose_command_another_app_has_names_that_app() {
+    let dir = crate::archive::tests::temp_dir("layout shared command");
+    let _cleanup = Cleanup(dir.clone());
+    let paths = Paths::under(dir.join("home"));
+    let content = dir.join("content");
+    let mut first = receipt();
+    (first.id, first.name) = ("other".into(), "Other".into());
+    let files = unpack(&content, &[("tool", true, ELF)]);
+    let app = app(&["tool"]);
+    let first = place(&app, &host(Os::Linux), &paths, &content, &files, first).unwrap();
+    receipts::save(&paths, &first).unwrap();
+    let files = unpack(&content, &[("tool", true, ELF)]);
+    let refused = place(&app, &host(Os::Linux), &paths, &content, &files, receipt()).unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "Other has a command with the same name, tool. Remove Other first to install this one."
+    );
+    assert!(paths.bin.join("tool").exists());
+}
+
+#[test]
 fn letter_case_does_not_hide_a_program() {
     let windows = [("TopicBench.exe", false, &b"MZ"[..])];
     assert_eq!(
