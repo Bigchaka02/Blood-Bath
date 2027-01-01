@@ -1,9 +1,11 @@
 //! Whether a program was compiled by Blood, read from the file itself.
 //! GitHub does not know the language, so nothing else tells for sure. Blood's
-//! compiler puts its table of source places in a section of its own in every
-//! Linux and macOS program, and `strip` leaves it there. Windows programs and
-//! WebAssembly have no such mark. Nothing here runs a program, and any bytes
-//! at all are a valid question.
+//! compiler leaves two signs in Linux and macOS programs, and one is enough:
+//! its table of source places, in a section of its own, and the text its
+//! runtime prints when a program stops itself. `strip` leaves both there, but
+//! a build without source places (`--strip-blame`) has only the text. Windows
+//! programs are not looked at. Nothing here runs a program, and any bytes at
+//! all are a valid question.
 
 use crate::platform::{Arch, Os, Platform};
 use serde::{Deserialize, Serialize};
@@ -11,36 +13,52 @@ use serde::{Deserialize, Serialize};
 /// The section Blood's compiler adds; Mach-O has it as `__blood_blame`.
 const ELF_MARK: &[u8] = b".blood_blame";
 const MACHO_MARK: &[u8; 16] = b"__blood_blame\0\0\0";
+/// What Blood's runtime prints with when a program stops itself.
+const TRAP_TEXT: &[u8] = b"blood trap: %s in %.*s";
 
 /// What Blood compiled `program` for: Linux on x86-64 or ARM64, or a Mac with
 /// ARM64, also inside a universal file. `None` when Blood did not compile it.
 /// Code in other languages that is linked into it cannot be told from the file.
 pub fn detect(program: &[u8]) -> Option<Platform> {
-    if let Some(marked) = has_elf_mark(program) {
-        let arch = match u16_at(program, 18)? {
-            AARCH64 => Arch::Aarch64,
-            _ => Arch::X86_64,
-        };
+    if let Some(arch) = elf_arch(program) {
+        let marked = has_elf_mark(program) == Some(true) || has_trap_text(program);
         return marked.then_some(Platform { os: Os::Linux, arch });
     }
-    let marked = has_macho_mark(program).or_else(|| universal_arm64(program).and_then(has_macho_mark))?;
+    let mac = [Some(program), universal_arm64(program)]
+        .into_iter()
+        .flatten()
+        .find(|p| is_mac_program(p) == Some(true))?;
+    let marked = has_macho_mark(mac) == Some(true) || has_trap_text(mac);
     marked.then_some(Platform {
         os: Os::Macos,
         arch: Arch::Aarch64,
     })
 }
 
+fn has_trap_text(program: &[u8]) -> bool {
+    program.windows(TRAP_TEXT.len()).any(|w| w == TRAP_TEXT)
+}
+
 const X86_64: u16 = 62;
 const AARCH64: u16 = 183;
 
-/// `None` when this is not an ELF program or library, or a broken one.
+/// `None` when this is not an ELF program or library.
 /// Object files, which are not programs yet, do not count.
+fn elf_arch(elf: &[u8]) -> Option<Arch> {
+    if elf.get(..6)? != b"\x7fELF\x02\x01" || !matches!(u16_at(elf, 16)?, 2 | 3) {
+        return None;
+    }
+    match u16_at(elf, 18)? {
+        X86_64 => Some(Arch::X86_64),
+        AARCH64 => Some(Arch::Aarch64),
+        _ => None,
+    }
+}
+
+/// `None` when its section table is missing or broken.
 fn has_elf_mark(elf: &[u8]) -> Option<bool> {
-    let program = elf.get(..6)? == b"\x7fELF\x02\x01"
-        && matches!(u16_at(elf, 16)?, 2 | 3)
-        && matches!(u16_at(elf, 18)?, X86_64 | AARCH64);
     let size = usize::from(u16_at(elf, 58)?);
-    if !program || size < 64 {
+    if size < 64 {
         return None;
     }
     let table = usize::try_from(u64_at(elf, 40)?).ok()?;
@@ -60,17 +78,17 @@ fn has_elf_mark(elf: &[u8]) -> Option<bool> {
 
 const MACHO_ARM64: u32 = 0x0100_000c;
 
-/// `None` when this is not a Mac program for ARM64.
-fn has_macho_mark(macho: &[u8]) -> Option<bool> {
+/// A Mac program for ARM64.
+fn is_mac_program(macho: &[u8]) -> Option<bool> {
     const EXECUTE: u32 = 2;
+    Some(macho.get(..4)? == b"\xcf\xfa\xed\xfe" && u32_at(macho, 4)? == MACHO_ARM64 && u32_at(macho, 12)? == EXECUTE)
+}
+
+/// `None` when its list of segments is broken.
+fn has_macho_mark(macho: &[u8]) -> Option<bool> {
     const SEGMENT_64: u32 = 0x19;
     const SECTIONS_AT: usize = 72;
     const SECTION_SIZE: usize = 80;
-    let program =
-        macho.get(..4)? == b"\xcf\xfa\xed\xfe" && u32_at(macho, 4)? == MACHO_ARM64 && u32_at(macho, 12)? == EXECUTE;
-    if !program {
-        return None;
-    }
     let mut at = 32usize;
     for _ in 0..u32_at(macho, 16)? {
         let size = u32_at(macho, at.checked_add(4)?)? as usize;
@@ -283,11 +301,23 @@ mod tests {
         let marked = &[("__PAGEZERO", ""), ("__TEXT", "__blood_blame")];
         let mac = macho(MACHO_ARM64, marked);
         let intel = macho(X86_64_MAC, marked);
+        let with_text = |mut program: Vec<u8>| {
+            program.extend(TRAP_TEXT);
+            program
+        };
         for (program, made_for, what) in [
             (BLOOD.to_vec(), "linux-x86_64", "a real Linux program"),
             (OTHER.to_vec(), "", "a real C program"),
             (elf(2, 183, ".blood_blame"), "linux-aarch64", "Linux ARM64"),
             (elf(3, 62, ".blood_blame2"), "", "another section"),
+            (with_text(OTHER.to_vec()), "linux-x86_64", "built without source places"),
+            (with_text(elf(1, 62, ".text")), "", "an object file with the text"),
+            (
+                with_text(macho(MACHO_ARM64, &[("__TEXT", "__text")])),
+                "macos-aarch64",
+                "a Mac program built without source places",
+            ),
+            (TRAP_TEXT.to_vec(), "", "the text alone"),
             (elf(3, 40, ".blood_blame"), "", "32-bit ARM"),
             (elf(1, 62, ".blood_blame"), "", "an object file"),
             (mac.clone(), "macos-aarch64", "a Mac program"),
