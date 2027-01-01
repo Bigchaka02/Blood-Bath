@@ -124,4 +124,5 @@ jobs:
       - name: Libraries for the window
         if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -yq libxkbcommon-dev libwayland-dev
-      - run: cargo test -p bloodbath-core -p bloodbath
+      # Every failure in one run: nobody here has these systems at hand.
+      - run: cargo test --no-fail-fast -p bloodbath-core -p bloodbath

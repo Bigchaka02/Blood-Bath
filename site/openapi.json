@@ -268,7 +268,7 @@
           "id": { "type": ["string", "null"], "description": "Id in incumbents.json." },
           "relation": { "$ref": "#/components/schemas/Relation" },
           "notes": { "type": ["string", "null"], "description": "What it does not do yet, or how it differs." },
-          "compared_on": { "oneOf": [{ "$ref": "#/components/schemas/Os" }, { "type": "null" }], "description": "The system the comparison in notes was made on." },
+          "compared_on": { "oneOf": [{ "$ref": "#/components/schemas/Os" }, { "type": "null" }], "description": "The system both programs were run on to compare them. Null: compared from their documentation, or not compared." },
           "checked": { "type": ["string", "null"], "format": "date", "description": "When that comparison was last checked." }
         }
       },

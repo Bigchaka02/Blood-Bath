@@ -49,7 +49,7 @@
 //!
 //!   bloodbath-registry partials <base-dir> <registry-dir> [<id>...]
 //!       For the named applications, every partial alternative that differs
-//!       from `<base-dir>` must have `notes`, `compared_on` and `checked`.
+//!       from `<base-dir>` must have `notes` and `checked`.
 //!       Pull requests run it with the base branch's registry. Offline.
 //!
 //!   bloodbath-registry suggest <registry-dir> <index.json> [<id>...] [--write | --ignore-claims]

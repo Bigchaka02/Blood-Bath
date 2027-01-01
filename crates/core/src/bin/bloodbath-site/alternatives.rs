@@ -24,7 +24,7 @@ pub(super) fn replaced_programs(index: &Index) -> usize {
         .count()
 }
 
-/// "Compared on Linux, checked Dec 19, 2026.", as far as the manifest says.
+/// How the two were compared, and when, as far as the manifest says.
 fn comparison(inc: &Incumbent, app: &App) -> Option<String> {
     let alt = app.alternative_to(inc)?;
     Some(with_date(&alt.checked_note()?, alt.checked()))

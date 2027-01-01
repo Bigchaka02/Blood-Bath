@@ -236,8 +236,8 @@ pub(super) fn select(manifests: Vec<Manifest>, ids: &[&str]) -> Result<Vec<Manif
 }
 
 /// Partial alternatives that the named manifests in `dir` add or change
-/// compared with `base` must say what differs, the system they were compared
-/// on and when (`today` or earlier). The ones already there are left alone.
+/// compared with `base` must say what differs, and when that was checked
+/// (`today` or earlier). The ones already there are left alone.
 pub(super) fn partials(base: &Path, dir: &Path, ids: &[&str], today: &str) -> Result<(), Vec<String>> {
     let read = |root: &Path, id: &str| -> Option<Manifest> {
         let text = std::fs::read_to_string(root.join("apps").join(format!("{id}.toml"))).ok()?;
@@ -348,8 +348,8 @@ mod tests {
         assert_eq!(
             errors,
             [
-                "apps/added.toml: the partial alternative `grep` needs `compared_on`, `checked`",
-                "apps/edited.toml: the partial alternative `grep` needs `compared_on`, `checked`",
+                "apps/added.toml: the partial alternative `grep` needs `checked`",
+                "apps/edited.toml: the partial alternative `grep` needs `checked`",
             ]
         );
     }

@@ -1461,7 +1461,8 @@ fn mcp_clears_a_leftover_script_on_start() {
     assert!(!home.script_file().exists(), "{}", home.script());
 }
 
-/// Flatpak may ask questions, so no agent may update with it.
+/// Flatpak may ask questions, so no agent may update with it. Only Linux has it.
+#[cfg(target_os = "linux")]
 #[test]
 fn mcp_does_not_update_a_flatpak_app() {
     let home = Home::new("mcp-flatpak", "flatpak");

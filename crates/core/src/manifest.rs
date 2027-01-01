@@ -126,7 +126,8 @@ pub enum Alternative {
         relation: Relation,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         notes: Option<String>,
-        /// The system the comparison was made on.
+        /// The system someone ran both programs on to compare them. Left out
+        /// when the comparison comes from their documentation.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         compared_on: Option<Os>,
         /// When the comparison was last checked (`YYYY-MM-DD`).
@@ -165,12 +166,13 @@ impl Alternative {
             Alternative::Detailed { checked, .. } => checked.as_deref(),
         }
     }
-    /// "Compared on Linux, checked 2026-12-18.", from what the manifest says.
+    /// "Compared on Linux, checked 2026-12-18.", or "Compared from the
+    /// documentation, …" when nobody ran both programs.
     pub fn checked_note(&self) -> Option<String> {
         match (self.compared_on(), self.checked()) {
             (Some(os), Some(date)) => Some(format!("Compared on {}, checked {date}.", os.label())),
             (Some(os), None) => Some(format!("Compared on {}.", os.label())),
-            (None, Some(date)) => Some(format!("Checked {date}.")),
+            (None, Some(date)) => Some(format!("Compared from the documentation, checked {date}.")),
             (None, None) => None,
         }
     }
@@ -185,7 +187,7 @@ impl Alternative {
         (!parts.is_empty()).then(|| parts.join(" "))
     }
     /// What a partial alternative added or changed in a pull request still
-    /// needs: what differs, the system it was compared on, and when.
+    /// needs: what differs, and when that was checked.
     pub fn missing_partial_fields(&self) -> Vec<&'static str> {
         if self.relation() != Relation::Partial {
             return Vec::new();
@@ -193,9 +195,6 @@ impl Alternative {
         let mut missing = Vec::new();
         if self.notes().is_none_or(|n| n.trim().is_empty()) {
             missing.push("notes");
-        }
-        if self.compared_on().is_none() {
-            missing.push("compared_on");
         }
         if self.checked().is_none() {
             missing.push("checked");
@@ -571,7 +570,7 @@ category = "terminal"
     }
 
     #[test]
-    fn a_partial_says_where_and_when_it_was_compared() {
+    fn a_partial_says_how_and_when_it_was_compared() {
         let m = with_alternative(
             r#"{ name = "aria2", relation = "partial", notes = "HTTP only.", compared_on = "linux", checked = "2026-12-18" }"#,
         )
@@ -584,15 +583,21 @@ category = "terminal"
             Some("HTTP only. Compared on Linux, checked 2026-12-18.")
         );
         assert!(alt.missing_partial_fields().is_empty());
+        let read = with_alternative(
+            r#"{ name = "aria2", relation = "partial", notes = "HTTP only.", checked = "2026-12-18" }"#,
+        )
+        .unwrap();
+        assert!(read.alternatives_to[0].missing_partial_fields().is_empty());
+        assert_eq!(
+            read.alternatives_to[0].notes_with_check().as_deref(),
+            Some("HTTP only. Compared from the documentation, checked 2026-12-18.")
+        );
     }
 
     #[test]
     fn a_partial_without_the_template_lists_what_it_lacks() {
         let m = with_alternative(r#"{ name = "aria2", relation = "partial", notes = " " }"#).unwrap();
-        assert_eq!(
-            m.alternatives_to[0].missing_partial_fields(),
-            ["notes", "compared_on", "checked"]
-        );
+        assert_eq!(m.alternatives_to[0].missing_partial_fields(), ["notes", "checked"]);
         let direct = with_alternative(r#""aria2""#).unwrap();
         assert!(direct.alternatives_to[0].missing_partial_fields().is_empty());
         assert_eq!(direct.alternatives_to[0].notes_with_check(), None);
