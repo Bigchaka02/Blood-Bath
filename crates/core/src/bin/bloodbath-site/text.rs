@@ -126,12 +126,14 @@ pub(super) fn month(date: &str) -> Option<String> {
     Some(format!("{} {year}", MONTHS.get(n.checked_sub(1)?)?))
 }
 
-pub(super) fn systems(app: &App) -> Vec<&'static str> {
-    Os::ALL
-        .iter()
-        .filter(|o| app.supports(**o))
-        .map(|o| if *o == Os::Macos { "Mac" } else { o.label() })
-        .collect()
+pub(super) fn systems(app: &App) -> Vec<String> {
+    let mut on = app.works_on();
+    for name in &mut on {
+        if name == Os::Macos.label() {
+            *name = "Mac".into();
+        }
+    }
+    on
 }
 
 /// The license, when GitHub recognises it.

@@ -403,10 +403,6 @@ pub(super) fn nothing_found(query: &str) -> String {
     )
 }
 
-fn empty_search<'a>(query: &str) -> Element<'a, Message> {
-    muted(nothing_found(query)).size(14).into()
-}
-
 /// The order to show apps in: the most starred first, then those with limited
 /// access, then the newest releases.
 fn by_standing(a: &App, b: &App) -> std::cmp::Ordering {
@@ -439,7 +435,7 @@ impl BloodBath {
                 .into();
         }
         if !self.available_here(app) {
-            return faint(format!("Not for {}", self.host.platform.os.label()))
+            return faint(format!("Not for {}", app.not_for(self.host.platform)))
                 .size(12)
                 .into();
         }
@@ -509,8 +505,7 @@ impl BloodBath {
     /// The app suggested for each program found here: its first alternative
     /// that runs on this system.
     pub(super) fn suggested(&self) -> Vec<(&App, Listed<'_>)> {
-        let os = self.host.platform.os;
-        let fits = |app: &&App| app.manifest.kind == Kind::Application && app.supports(os);
+        let fits = |app: &&App| app.manifest.kind == Kind::Application && app.runs_on(self.host.platform);
         self.found
             .iter()
             .flatten()
@@ -713,8 +708,8 @@ impl BloodBath {
             }
             return big("Open".into(), style::secondary, Message::Launch(id));
         }
-        if !app.supports(self.host.platform.os) || app.manifest.kind != Kind::Application {
-            return faint(format!("Not for {}", self.host.platform.os.label()))
+        if !app.runs_on(self.host.platform) || app.manifest.kind != Kind::Application {
+            return faint(format!("Not for {}", app.not_for(self.host.platform)))
                 .size(13)
                 .into();
         }
@@ -982,12 +977,11 @@ impl BloodBath {
 
     /// Applications for this system, in the order [`by_standing`] gives.
     fn popular(&self) -> Vec<&App> {
-        let os = self.host.platform.os;
         let mut apps: Vec<&App> = self
             .index
             .apps
             .iter()
-            .filter(|a| a.manifest.kind == Kind::Application && a.supports(os))
+            .filter(|a| a.manifest.kind == Kind::Application && a.runs_on(self.host.platform))
             .collect();
         apps.sort_by(|a, b| by_standing(a, b));
         apps
@@ -1192,13 +1186,24 @@ impl BloodBath {
         })
     }
 
+    /// Says so when the app searched for by name has no file for this computer.
+    fn no_file(&self) -> Option<String> {
+        let app = self.index.elsewhere_named(&self.query)?;
+        Some(app.no_file(self.host.platform))
+    }
+
+    fn empty_search(&self) -> Element<'_, Message> {
+        let said = self.no_file().unwrap_or_else(|| nothing_found(&self.query));
+        muted(said).size(14).into()
+    }
+
     /// What a search found, the closest first.
     fn results(&self) -> Element<'_, Message> {
         let filters = self.search_filters;
         let active = filters.desktop;
         let (total, count, hits, unknown) = self.found(self.shown);
         if total == 0 && !active && self.need.is_empty() {
-            return empty_search(&self.query);
+            return self.empty_search();
         }
         let mut controls = row![
             self.limited_filter(),
@@ -1227,7 +1232,7 @@ impl BloodBath {
         };
         if count == 0 && self.need.is_empty() {
             let hint = if total == 0 {
-                empty_search(&self.query)
+                self.empty_search()
             } else {
                 filtered_out()
             };
@@ -1248,6 +1253,7 @@ impl BloodBath {
                 1 => format!("1 result for “{}”", self.query.trim()),
                 n => format!("{n} results for “{}”", self.query.trim()),
             }),
+            self.no_file().map(|said| muted(said).size(14)),
             self.feature_filters(),
             controls,
             body,
@@ -1485,7 +1491,7 @@ impl BloodBath {
             out.push(container(muted(state).size(13.5)).center_y(38).into());
         } else {
             let offer =
-                app.manifest.kind == Kind::Application && app.supports(self.host.platform.os) && self.replaceable(app);
+                app.manifest.kind == Kind::Application && app.runs_on(self.host.platform) && self.replaceable(app);
             let update = receipt.is_some() && self.updates().iter().any(|u| u.id == id);
             if offer {
                 out.push(
@@ -1539,7 +1545,7 @@ impl BloodBath {
                 );
             } else {
                 out.push(
-                    container(faint(format!("Not for {}", self.host.platform.os.label())).size(13.5))
+                    container(faint(format!("Not for {}", app.not_for(self.host.platform))).size(13.5))
                         .center_y(38)
                         .into(),
                 );
@@ -1941,11 +1947,7 @@ impl BloodBath {
                 .into()
         };
         let line = || container(Space::new()).width(1).height(48).style(style::rule);
-        let systems: Vec<&str> = Os::ALL
-            .into_iter()
-            .filter(|os| app.supports(*os))
-            .map(|os| os.label())
-            .collect();
+        let systems = app.works_on();
         let version = app.meta.latest_version.as_deref().map(version::display).unwrap_or("–");
         let released = app
             .meta
@@ -1982,10 +1984,10 @@ impl BloodBath {
         }
         strip = strip.push(cell(
             "Works on",
-            words(if app.supports(self.host.platform.os) {
+            words(if app.runs_on(self.host.platform) {
                 "This computer".into()
             } else {
-                format!("Not {}", self.host.platform.os.label())
+                format!("Not {}", app.not_for(self.host.platform))
             }),
             if systems.is_empty() {
                 "–".into()
@@ -2059,17 +2061,7 @@ impl BloodBath {
                         .unwrap_or_else(|| "–".into())
                 )
             ),
-            fact(
-                "Works on",
-                value(
-                    Os::ALL
-                        .into_iter()
-                        .filter(|os| app.supports(*os))
-                        .map(|os| os.label())
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                )
-            ),
+            fact("Works on", value(app.works_on().join(", "))),
         ]
         .spacing(2);
         let managers = app.manifest.managers();

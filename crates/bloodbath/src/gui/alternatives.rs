@@ -143,14 +143,13 @@ impl BloodBath {
                 ))
                 .into();
         }
-        let os = self.host.platform.os;
         let mut groups = column![].spacing(10);
         for f in found {
             let mut alts = column![].spacing(4);
             for (id, rel, notes) in &f.alternatives {
                 let Some(app) = self.index.app(id) else { continue };
                 let installed = self.receipt(id).is_some();
-                let available = app.supports(os) && app.manifest.kind == Kind::Application;
+                let available = app.runs_on(self.host.platform) && app.manifest.kind == Kind::Application;
                 let picked = self.picked.contains(id);
                 let pick: Element<'_, Message> = if available && !installed {
                     let id2 = id.clone();
@@ -177,7 +176,9 @@ impl BloodBath {
                     info = info.push(muted(n.clone()).size(13));
                 }
                 let trailing: Element<'_, Message> = if !available {
-                    faint(format!("Not for {}", os.label())).size(12.5).into()
+                    faint(format!("Not for {}", app.not_for(self.host.platform)))
+                        .size(12.5)
+                        .into()
                 } else {
                     button(text("Details").size(13).font(style::SEMIBOLD))
                         .padding(0)

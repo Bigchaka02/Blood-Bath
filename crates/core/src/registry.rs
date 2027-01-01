@@ -4,10 +4,11 @@
 //! of calling the GitHub API per application. A snapshot is compiled into
 //! the binary, so BloodBath is browsable on first start without a network.
 
-use crate::assets::Asset;
-use crate::manifest::{Alternative, Manifest, Relation};
+use crate::assets::{self, Asset, Filter, Resolution};
+use crate::manifest::{Alternative, Kind, Manifest, Relation, Source};
 use crate::paths::Paths;
-use crate::platform::Os;
+use crate::pkgmgr::Manager;
+use crate::platform::{Os, Platform};
 use crate::policy::Block;
 use crate::{Error, Result, bail, blood, funding, net, receipts, self_update};
 use serde::{Deserialize, Serialize};
@@ -86,6 +87,10 @@ pub struct Index {
     /// RFC 3339 UTC timestamp. Used to refuse rollbacks to older indexes.
     pub generated_at: String,
     pub apps: Vec<App>,
+    /// Apps with no file for this computer, which [`Index::for_computer`]
+    /// took out of `apps`: found by name only.
+    #[serde(skip)]
+    pub elsewhere: Vec<App>,
     #[serde(default)]
     pub incumbents: Vec<Incumbent>,
     /// BloodBath's own newest release, so it can update itself.
@@ -267,6 +272,76 @@ impl App {
     }
     pub fn supports(&self, os: Os) -> bool {
         self.meta.platforms.contains(&os)
+    }
+    /// The release has a file for this computer.
+    fn has_file(&self, platform: Platform) -> bool {
+        let route = self.manifest.install.get(&platform.os);
+        let format = match route.map(|r| r.source()) {
+            None => None,
+            Some(Ok(Source::Release(format))) => format,
+            Some(_) => return false,
+        };
+        let filter = Filter {
+            pattern: route.and_then(|r| r.asset_pattern.as_deref()),
+            arches: route.map_or(&[], |r| r.arches.as_slice()),
+            format,
+            allow_deb: true,
+            allow_rpm: true,
+        };
+        !matches!(
+            assets::resolve(&self.meta.assets, platform, filter),
+            Resolution::NoMatch(_)
+        )
+    }
+    /// The computers with this system that the release has a file for. Empty
+    /// also when a package manager installs it there.
+    fn files_for(&self, os: Os) -> Vec<Platform> {
+        let targets = Platform::TARGETS.into_iter().filter(|p| p.os == os);
+        targets.filter(|p| self.has_file(*p)).collect()
+    }
+    /// BloodBath can install it on this computer, as far as the index tells.
+    pub fn runs_on(&self, here: Platform) -> bool {
+        let packaged = || {
+            Manager::preference(here.os)
+                .iter()
+                .any(|m| self.manifest.package(*m).is_some())
+        };
+        let fits = || self.has_file(here) || packaged() || self.files_for(here.os).is_empty();
+        self.meta.platforms.is_empty() || (self.supports(here.os) && fits())
+    }
+    /// The systems it runs on: "macOS", and "Linux (x86-64)" when it is for
+    /// one of the two processors only.
+    pub fn works_on(&self) -> Vec<String> {
+        let name = |os: Os| match (os, self.files_for(os).as_slice()) {
+            (Os::Linux, [only]) => format!("{} ({})", os.label(), only.arch.label()),
+            _ => os.label().to_string(),
+        };
+        Os::ALL.into_iter().filter(|os| self.supports(*os)).map(name).collect()
+    }
+    /// What it has no file for, when it does not run `here`: "macOS", or
+    /// "Linux on ARM64" when other Linux computers have one.
+    pub fn not_for(&self, here: Platform) -> String {
+        match self.supports(here.os) {
+            true => format!("{} on {}", here.os.label(), here.arch.label()),
+            false => here.os.label().into(),
+        }
+    }
+    /// "BloodBath has no file of Tool for Linux on ARM64. It has one for
+    /// Linux (x86-64)."
+    pub fn no_file(&self, here: Platform) -> String {
+        let mut said = format!(
+            "BloodBath has no file of {} for {}.",
+            self.manifest.name,
+            self.not_for(here)
+        );
+        let others = self.works_on();
+        if !others.is_empty() {
+            said += &format!(
+                " It has one for {}.",
+                crate::wording::and_list(others.iter().map(String::as_str))
+            );
+        }
+        said
     }
     pub fn keywords(&self) -> &[String] {
         if self.meta.keywords.is_empty() {
@@ -636,8 +711,40 @@ impl Index {
             .collect()
     }
 
+    /// Lists only what runs `here`. Nothing runs where the registry lists no
+    /// programs for, so there everything stays, marked as not for it.
+    fn for_computer(mut self, here: Option<Platform>) -> Index {
+        if let Some(here) = here.filter(|p| p.runs_what_blood_makes()) {
+            let (apps, elsewhere) = std::mem::take(&mut self.apps)
+                .into_iter()
+                .partition(|a| a.manifest.kind != Kind::Application || a.runs_on(here));
+            (self.apps, self.elsewhere) = (apps, elsewhere);
+        }
+        self
+    }
+
     pub fn app(&self, id: &str) -> Option<&App> {
-        self.apps.iter().find(|a| a.manifest.id == id)
+        self.everywhere().find(|a| a.manifest.id == id)
+    }
+
+    /// The app with this id, name or command.
+    pub fn named(&self, name: &str) -> Option<&App> {
+        let norm = normalize(name);
+        self.app(name).or_else(|| {
+            self.everywhere()
+                .find(|a| normalize(&a.manifest.name) == norm || a.manifest.binaries.iter().any(|b| b == name))
+        })
+    }
+
+    /// The app `name` names, when this computer's lists leave it out.
+    pub fn elsewhere_named(&self, name: &str) -> Option<&App> {
+        let app = self.named(name.trim())?;
+        self.elsewhere.iter().find(|a| a.id() == app.id())
+    }
+
+    /// Also the apps that do not run on this computer.
+    fn everywhere(&self) -> impl Iterator<Item = &App> {
+        self.apps.iter().chain(&self.elsewhere)
     }
 
     pub fn incumbent(&self, name: &str) -> Option<&Incumbent> {
@@ -682,6 +789,10 @@ impl Index {
 /// snapshot is only inflated and parsed when it is the one used: the cache,
 /// which is nearly always the newer one, is compared with its timestamp.
 pub fn load(paths: &Paths, url: &str) -> Index {
+    load_all(paths, url).for_computer(Platform::current())
+}
+
+fn load_all(paths: &Paths, url: &str) -> Index {
     if !is_official(url)
         && let Some(own) = cached(paths, url)
     {
@@ -812,6 +923,7 @@ fn sync_with(paths: &Paths, url: &str, current: &Index, get: Get) -> Result<Sync
                 let generated_at = index.generated_at.clone();
                 Synced { etag, generated_at }.write(paths, url)?;
             }
+            let index = index.for_computer(Platform::current());
             if index.generated_at == current.generated_at && index == *current {
                 return Ok(SyncOutcome::Unchanged);
             }
@@ -842,6 +954,7 @@ fn gunzip(bytes: &[u8], max: u64) -> Result<Cow<'_, [u8]>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::platform::Arch;
 
     fn new_project() -> App {
         let mut app = Index::parse(sample().as_bytes()).unwrap().apps.remove(0);
@@ -1200,7 +1313,7 @@ mod tests {
         let mut index = Index::parse(sample().as_bytes()).unwrap();
         index.generated_at = "2999-01-01T00:00:00Z".into();
         let json = serde_json::to_vec(&index).unwrap();
-        (index, json)
+        (index.for_computer(Platform::current()), json)
     }
 
     /// Syncs [`DEFAULT_URL`], served by the test server at `served`.
@@ -1250,6 +1363,7 @@ mod tests {
         let dir = crate::archive::tests::temp_dir("registry-own");
         let paths = Paths::under(dir.clone());
         let snapshot = Index::parse(bundled().as_bytes()).unwrap();
+        let snapshot = snapshot.for_computer(Platform::current());
         let own = dated("2000-01-02T00:00:00Z");
 
         let (outcome, sent) = sync_offline(&paths, OWN, &own, "own");
@@ -1418,16 +1532,69 @@ mod tests {
     }
 
     #[test]
+    fn lists_hold_only_what_runs_on_this_computer() {
+        let on = |os, arch| Platform { os, arch };
+        let app = |id: &str, files: &[&str]| {
+            let mut app = Index::parse(sample().as_bytes()).unwrap().apps.remove(0);
+            (app.manifest.id, app.manifest.name) = (id.into(), id.to_uppercase());
+            app.manifest.binaries = vec![format!("{id}-cli")];
+            app.manifest.install.clear();
+            app.manifest.packages.clear();
+            let file = app.meta.assets[0].clone();
+            let named = |name: &&str| Asset {
+                name: name.to_string(),
+                ..file.clone()
+            };
+            app.meta.assets = files.iter().map(named).collect();
+            app.meta.platforms = [Os::Macos, Os::Linux]
+                .into_iter()
+                .filter(|os| files.iter().any(|f| f.contains(os.key())))
+                .collect();
+            app
+        };
+        let mut index = Index::parse(sample().as_bytes()).unwrap();
+        index.apps = vec![
+            app("both", &["both-linux-x86_64.tar.gz", "both-linux-arm64.tar.gz"]),
+            app("one", &["one-linux-x86_64.tar.gz", "one-macos-arm64.tar.gz"]),
+            app("mac", &["mac-macos-arm64.tar.gz"]),
+        ];
+        assert_eq!(index.app("both").unwrap().works_on(), ["Linux"]);
+        assert_eq!(index.app("one").unwrap().works_on(), ["macOS", "Linux (x86-64)"]);
+        for (here, listed) in [
+            (on(Os::Linux, Arch::X86_64), &["both", "one"][..]),
+            (on(Os::Linux, Arch::Aarch64), &["both"]),
+            (on(Os::Macos, Arch::Aarch64), &["one", "mac"]),
+            // The registry has no programs for it: all stay, marked.
+            (on(Os::Windows, Arch::X86_64), &["both", "one", "mac"]),
+        ] {
+            let index = index.clone().for_computer(Some(here));
+            let ids: Vec<&str> = index.apps.iter().map(App::id).collect();
+            assert_eq!(ids, listed, "{here}");
+        }
+        let arm = on(Os::Linux, Arch::Aarch64);
+        let index = index.for_computer(Some(arm));
+        assert!(index.elsewhere_named("both").is_none());
+        assert_eq!(index.elsewhere_named("one-cli").map(App::id), Some("one"));
+        assert_eq!(
+            index.app("one").unwrap().no_file(arm),
+            "BloodBath has no file of ONE for Linux on ARM64. It has one for macOS and Linux (x86-64)."
+        );
+        assert!(index.app("mac").unwrap().no_file(arm).contains(" for Linux. It"));
+    }
+
+    #[test]
     fn load_uses_the_cache_only_when_it_is_valid_and_not_older() {
         let dir = crate::archive::tests::temp_dir("registry-load");
         let paths = Paths::under(dir.clone());
         std::fs::create_dir_all(&paths.cache).unwrap();
         let bundled = Index::parse(bundled().as_bytes()).unwrap();
+        let bundled = bundled.for_computer(Platform::current());
         assert_eq!(load(&paths, DEFAULT_URL), bundled, "no cache");
         let cached = |generated_at: &str| {
             let mut i = bundled.clone();
             i.generated_at = generated_at.into();
             i.apps.truncate(1);
+            i.elsewhere.clear();
             std::fs::write(cache_file(&paths, DEFAULT_URL), serde_json::to_vec(&i).unwrap()).unwrap();
             i
         };

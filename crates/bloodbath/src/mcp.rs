@@ -372,6 +372,9 @@ impl<R: BufRead, W: Write> Server<R, W> {
         v["query"] = json!(query.text);
         v["total"] = json!(found.hits.len());
         v["features"] = json!(api::features_asked(index, &found, query));
+        if let Some(app) = index.elsewhere_named(&query.text) {
+            v["note"] = json!(app.no_file(self.ctx.host.platform));
+        }
         Answer::data(v)
     }
 
@@ -384,7 +387,6 @@ impl<R: BufRead, W: Write> Server<R, W> {
 
     fn transfuse(&self) -> Answer {
         let installed = receipts::load_all(&self.ctx.paths);
-        let os = self.ctx.host.platform.os;
         let found: Vec<Value> = transfuse::scan(&self.ctx.index)
             .into_iter()
             .map(|f| {
@@ -398,7 +400,7 @@ impl<R: BufRead, W: Write> Server<R, W> {
                         "relation": relation,
                         "notes": notes,
                         "installed": installed.iter().any(|r| r.id == app.id()),
-                        "available_here": app.supports(os),
+                        "available_here": app.runs_on(self.ctx.host.platform),
                     })).collect::<Vec<_>>(),
                     "also_partly_blood": f.partial_blood.iter().map(|a| a.id()).collect::<Vec<_>>(),
                 })

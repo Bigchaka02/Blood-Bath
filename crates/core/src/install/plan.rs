@@ -552,6 +552,12 @@ pub(super) fn plan_with(app: &App, host: &Host, config: &Config, offers: Offers)
             app.manifest.kind.label().to_lowercase()
         );
     }
+    let default_plan = |app, host, config, offers| {
+        default_plan(app, host, config, offers).map_err(|e| match app.runs_on(host.platform) {
+            true => e,
+            false => Error::new(app.no_file(host.platform)),
+        })
+    };
     let Some(choice) = config.install_with else {
         return default_plan(app, host, config, offers);
     };

@@ -100,7 +100,7 @@ pub(super) fn buttons(app: &App) -> String {
     let mut out = download_buttons(&found);
     let _ = writeln!(
         out,
-        r#"<p class="hint" id="unavailable" hidden>{} has no download for this computer.{}</p>"#,
+        r#"<p class="hint" id="unavailable" hidden>BloodBath has no download of {} for this computer.{}</p>"#,
         esc(&m.name),
         on_windows(app)
     );

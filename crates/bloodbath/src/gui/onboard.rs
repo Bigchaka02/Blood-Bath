@@ -193,7 +193,6 @@ impl BloodBath {
 
     /// Each program found, with the Blood app suggested for it here, if any.
     fn scan_rows(&self) -> Vec<(String, Option<&App>)> {
-        let os = self.host.platform.os;
         self.found
             .iter()
             .flatten()
@@ -201,7 +200,7 @@ impl BloodBath {
                 let app = f.alternatives.iter().find_map(|(id, ..)| {
                     self.index
                         .app(id)
-                        .filter(|a| a.manifest.kind == Kind::Application && a.supports(os))
+                        .filter(|a| a.manifest.kind == Kind::Application && a.runs_on(self.host.platform))
                 });
                 (f.incumbent.clone(), app)
             })
@@ -533,7 +532,7 @@ impl BloodBath {
                             .style(|t: &Theme| text::Style {
                                 color: Some(style::faint(t)),
                             }),
-                        faint(format!("no Blood version for {} yet", self.host.platform.os.label())).size(13),
+                        faint(format!("BloodBath has none for {} yet", self.host.platform.os.label())).size(13),
                     ]
                     .spacing(12)
                     .align_y(Alignment::Center),
@@ -555,7 +554,7 @@ impl BloodBath {
             return column![
                 text("Nothing to swap right now.").size(34).font(style::SEMIBOLD),
                 muted(format!(
-                    "What BloodBath found here is already Blood, or has no Blood version for this {} yet. \
+                    "What BloodBath found here is already Blood, or BloodBath has nothing like it for this {} yet. \
                      The marketplace has {} more apps to look through.",
                     self.machine(),
                     self.index.apps.len()

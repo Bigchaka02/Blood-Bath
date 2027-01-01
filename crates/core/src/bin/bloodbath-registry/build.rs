@@ -166,6 +166,7 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
         schema: SCHEMA,
         generated_at: rfc3339(now_secs()),
         apps,
+        elsewhere: Vec::new(),
         incumbents,
         bloodbath,
         blocked: policy.block.clone(),

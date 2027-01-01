@@ -45,6 +45,9 @@ pub struct AppRecord {
     pub category: Option<String>,
     pub replaces: Vec<Replaces>,
     pub platforms: Vec<Os>,
+    /// The same as people read it: "macOS", or "Linux (x86-64)" when there
+    /// is no file for Linux on the other processor.
+    pub works_on: Vec<String>,
     pub latest_version: Option<String>,
     pub released_at: Option<String>,
     /// `None`: not known.
@@ -387,6 +390,7 @@ pub fn record(index: &Index, app: &App) -> AppRecord {
             })
             .collect(),
         platforms: Os::ALL.iter().copied().filter(|o| app.supports(*o)).collect(),
+        works_on: app.works_on(),
         latest_version: meta.latest_version.clone(),
         released_at: meta.released_at.clone(),
         stars: app.star_count(),

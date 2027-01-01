@@ -405,15 +405,7 @@ impl Ctx {
 }
 
 fn resolve<'a>(index: &'a Index, name: &str, os: Os) -> Result<&'a registry::App> {
-    if let Some(a) = index.app(name) {
-        return Ok(a);
-    }
-    let norm = registry::normalize(name);
-    if let Some(a) = index
-        .apps
-        .iter()
-        .find(|a| registry::normalize(&a.manifest.name) == norm || a.manifest.binaries.iter().any(|b| b == name))
-    {
+    if let Some(a) = index.named(name) {
         return Ok(a);
     }
     match search::search(index, name, Some(os)).first() {
@@ -811,7 +803,9 @@ pub fn run(cmd: Command) -> Result<()> {
             for line in ranking_lines(&found, &query) {
                 say!("{line}");
             }
-            if found.hits.is_empty() {
+            if let Some(a) = index.elsewhere_named(&query.text) {
+                say!("{}", a.no_file(ctx.host.platform));
+            } else if found.hits.is_empty() {
                 say!("{}", nothing_found(index, &query));
             }
             for h in found.hits.iter().take(20) {
@@ -823,8 +817,8 @@ pub fn run(cmd: Command) -> Result<()> {
                 if let Some((name, rel)) = &h.replaces {
                     tags.push(format!("{} for {name}", rel.label().to_lowercase()));
                 }
-                if !a.supports(ctx.host.platform.os) && a.manifest.kind == bloodbath_core::manifest::Kind::Application {
-                    tags.push(format!("not available for {}", ctx.host.platform.os.label()));
+                if !a.runs_on(ctx.host.platform) && a.manifest.kind == bloodbath_core::manifest::Kind::Application {
+                    tags.push(format!("no file for {}", a.not_for(ctx.host.platform)));
                 }
                 if a.manifest.kind != bloodbath_core::manifest::Kind::Application {
                     tags.push(a.manifest.kind.label().to_lowercase());
@@ -929,7 +923,7 @@ pub fn run(cmd: Command) -> Result<()> {
                     say!("    {}", api::clean(page, bloodbath_core::features::URL_MAX));
                 }
             }
-            let p: Vec<_> = a.meta.platforms.iter().map(|o| o.label()).collect();
+            let p = a.works_on();
             say!("  Platforms:  {}", if p.is_empty() { "–".into() } else { p.join(", ") });
             if let Some(tested) = a.tested_summary() {
                 say!("  Checked:    {tested}");
@@ -1275,7 +1269,7 @@ pub fn run(cmd: Command) -> Result<()> {
                 for (app, rel, notes) in f.alternatives {
                     let state = if installed.iter().any(|r| r.id == app.id()) {
                         "installed"
-                    } else if app.supports(ctx.host.platform.os) {
+                    } else if app.runs_on(ctx.host.platform) {
                         "available"
                     } else {
                         "not available here"

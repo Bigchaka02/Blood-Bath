@@ -415,7 +415,7 @@ struct SearchFilters {
 
 impl BloodBath {
     fn available_here(&self, app: &App) -> bool {
-        app.supports(self.host.platform.os) || matches!(self.plans.get(app.id()), Some(Ok(_)))
+        app.runs_on(self.host.platform) || matches!(self.plans.get(app.id()), Some(Ok(_)))
     }
 
     fn matches_search_filters(&self, app: &App) -> bool {

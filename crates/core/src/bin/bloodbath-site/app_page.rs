@@ -14,7 +14,6 @@ use crate::text::{
 use bloodbath_core::access;
 use bloodbath_core::features::{Claim, State};
 use bloodbath_core::manifest::{Kind, Relation};
-use bloodbath_core::platform::Os;
 use bloodbath_core::registry::{App, Index};
 use bloodbath_core::version;
 use serde_json::{Value, json};
@@ -73,8 +72,8 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
     if m.kind == Kind::Application && !systems.is_empty() {
         let computers = computers(app);
         let mut answer = format!("{name} has a download for {}.{}", listed(&computers), on_windows(app));
-        if !systems.contains(&"Mac") {
-            answer.push_str(" There is no version for Macs.");
+        if !systems.iter().any(|s| s == "Mac") {
+            answer.push_str(" BloodBath has no download of it for Macs.");
         }
         if app.blood().is_some() && computers.contains(&"Linux") {
             answer.push_str(
@@ -367,12 +366,7 @@ pub(super) fn app_page(index: &Index, app: &App) -> String {
         );
     }
     if m.kind == Kind::Application {
-        let systems: Vec<&str> = Os::ALL
-            .iter()
-            .filter(|o| app.supports(**o))
-            .map(|o| o.label())
-            .collect();
-        fact("Works on", systems.join(", "));
+        fact("Works on", app.works_on().join(", "));
         if let Some(tested) = app.tested_summary() {
             fact(
                 "Install check",

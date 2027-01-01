@@ -171,7 +171,7 @@
       },
       "App": {
         "type": "object",
-        "required": ["id", "name", "kind", "gui", "description", "replaces", "platforms", "stars", "blood", "access", "new_project", "verified_build", "archived", "repository", "packages", "page", "install", "keywords", "features"],
+        "required": ["id", "name", "kind", "gui", "description", "replaces", "platforms", "works_on", "stars", "blood", "access", "new_project", "verified_build", "archived", "repository", "packages", "page", "install", "keywords", "features"],
         "properties": {
           "id": { "type": "string" },
           "name": { "type": "string" },
@@ -181,6 +181,7 @@
           "category": { "type": ["string", "null"] },
           "replaces": { "type": "array", "items": { "$ref": "#/components/schemas/Replaces" } },
           "platforms": { "type": "array", "items": { "$ref": "#/components/schemas/Os" }, "description": "Systems BloodBath can install it on." },
+          "works_on": { "type": "array", "items": { "type": "string" }, "description": "The same for people: `macOS`, or `Linux (x86-64)` when there is no file for Linux on the other processor." },
           "latest_version": { "type": ["string", "null"] },
           "released_at": { "type": ["string", "null"], "format": "date-time" },
           "stars": { "type": ["integer", "null"], "description": "null: not known." },
