@@ -1,6 +1,6 @@
 name = "encre"
 repository = "https://github.com/MaxDbll/encre"
-description = "Markdown editor that shows the formatting while you write, in the terminal or its own window."
+description = "Markdown editor that shows the formatting while you write, in the terminal or its own window. On a Mac, BloodBath installs only the window."
 category = "terminal"
 alternatives_to = [
   { name = "nano", relation = "partial", notes = "Made for Markdown, not for code or settings files.", checked = "2027-01-01" },

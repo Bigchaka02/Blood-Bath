@@ -34,3 +34,14 @@
 [[accept]]
 app = "opp"
 owner_id = 375838589
+
+# bmd's author rewrote the history and pushed the tag v0.3.3 again on
+# 2026-12-28. The source tree is the same before and after, and so is every
+# file in the three archives: they were only packed again.
+[[accept]]
+app = "bmd"
+sha256 = [
+  "30f6e51508b7733c7fcca2e89edaf33b0c3f87c4e699bee42dda9642c13c83dd",
+  "f7ec383311545ba364f52ec1638da0abc10cd54034db854bc6498573eb0a9400",
+  "73e4fef49ec292dd18c64bd4c6b681f2537c253108867d8139251944e2e51b29",
+]
