@@ -83,7 +83,7 @@ pub fn uninstall_entry(paths: &Paths, version: &str, size_kb: u32) -> Vec<(&'sta
         ("UninstallString", text(&uninstall)),
         ("QuietUninstallString", Value::Text(uninstall)),
         ("DisplayIcon", Value::Text(exe)),
-        ("URLInfoAbout", text("https://bloodbath.example")),
+        ("URLInfoAbout", text(crate::api::SITE)),
         ("NoModify", Value::Number(1)),
         ("NoRepair", Value::Number(1)),
         ("EstimatedSize", Value::Number(size_kb)),

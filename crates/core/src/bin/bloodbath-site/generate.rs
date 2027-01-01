@@ -13,6 +13,7 @@ use crate::layout::{layout, with_script};
 use crate::people::{Faces, local_faces};
 use crate::pictures::{LOGO_NOTICES, local_icons, program_logos};
 use crate::static_files::{FILES, INSTALL_SH, stylesheet, versioned};
+use bloodbath_core::api::base;
 use bloodbath_core::registry::Index;
 use std::fmt::Write;
 use std::path::Path;
@@ -40,9 +41,12 @@ pub(super) fn build(index: &Path, out: &Path, web: Option<&Path>) -> bloodbath_c
     };
     for (i, (_, html)) in pages.iter_mut().enumerate() {
         let tag = scripts.as_ref().map(|[site, home]| if i == 0 { home } else { site });
-        *html = with_script(html, tag.map(String::as_str));
+        *html = under_base(&with_script(html, tag.map(String::as_str)));
     }
-    not_found = with_script(&not_found, scripts.as_ref().map(|[site, _]| site.as_str()));
+    not_found = under_base(&with_script(
+        &not_found,
+        scripts.as_ref().map(|[site, _]| site.as_str()),
+    ));
     for (path, html) in &pages {
         let dir = out.join(path);
         std::fs::create_dir_all(&dir)?;
@@ -51,22 +55,23 @@ pub(super) fn build(index: &Path, out: &Path, web: Option<&Path>) -> bloodbath_c
     let map = sitemap(&pages);
     let summary = llms(&index);
     let apps_badge = apps_badge(&index);
+    let style = under_base(stylesheet());
+    // Cloudflare reads this file instead of serving it. Any website may read
+    // the data files, as it may the API's answers.
+    let headers = format!("{}/api/v1/*\n  Access-Control-Allow-Origin: *\n", base());
     let files: [(&str, &[u8]); 12] = [
         ("llms.txt", summary.as_bytes()),
         ("sitemap.xml", map.as_bytes()),
         ("404.html", not_found.as_bytes()),
-        (
-            "robots.txt",
-            b"User-agent: *\nAllow: /\nSitemap: https://bloodbath.example/sitemap.xml\n",
-        ),
-        ("style.css", stylesheet().as_bytes()),
+        ("_headers", headers.as_bytes()),
+        ("style.css", style.as_bytes()),
         (APPS_BADGE, apps_badge.as_bytes()),
         ("logo.png", include_bytes!("../../../../bloodbath/assets/logo-256.png")),
         (
             "favicon.png",
             include_bytes!("../../../../bloodbath/assets/logo-64.png"),
         ),
-        // Asked for by address, without reading the page: browsers, bookmarks
+        // Asked for by address on a domain of its own, without reading the page: browsers, bookmarks
         // and search engines want /favicon.ico, iPhones /apple-touch-icon.png.
         ("favicon.ico", include_bytes!("../../../../../site/favicon.ico")),
         (
@@ -84,6 +89,18 @@ pub(super) fn build(index: &Path, out: &Path, web: Option<&Path>) -> bloodbath_c
         std::fs::write(file, bytes)?;
     }
     Ok(pages.len())
+}
+
+/// `text`, HTML or CSS, with its links within the site moved under the path
+/// the site has on its domain. Everywhere else they start at the root, as the
+/// files in the output folder do. Text on a page has its quotes escaped, so
+/// only attributes match.
+fn under_base(text: &str) -> String {
+    ["href=\"/", "src=\"/", "action=\"/", "url(\"/"]
+        .iter()
+        .fold(text.to_string(), |text, link| {
+            text.replace(link, &format!("{}{}/", link.trim_end_matches('/'), base()))
+        })
 }
 
 fn sitemap(pages: &[(String, String)]) -> String {
@@ -106,7 +123,7 @@ fn script(dir: &Path, out: &Path, name: &str) -> bloodbath_core::Result<String> 
     let wasm_at = versioned(&format!("{name}.wasm"), &wasm);
     let glue = String::from_utf8(std::fs::read(dir.join(format!("{name}.js")))?)
         .map_err(|e| bloodbath_core::Error::new(format!("{name}.js: {e}")))?;
-    let glue = starting(&glue, &wasm_at)?;
+    let glue = starting(&glue, &format!("{}{wasm_at}", base()))?;
     std::fs::write(out.join(format!("{name}.wasm")), &wasm)?;
     std::fs::write(out.join(format!("{name}.js")), &glue)?;
     Ok(format!(
@@ -125,7 +142,7 @@ fn starting(glue: &str, wasm_at: &str) -> bloodbath_core::Result<String> {
 pub(super) fn not_found() -> String {
     layout(
         "Not found · BloodBath",
-        "There is no page at this address on bloodbath.example.",
+        "There is no page at this address on BloodBath.",
         "404.html",
         "<section class=\"missing\"><h1>Nothing here.</h1>\n<p class=\"lede\">There is no page at this address. The app may have been renamed or removed from the registry.</p>\n\
 <p class=\"links\"><a class=\"button\" href=\"/\">Search all applications</a> <a class=\"button quiet\" href=\"/alternatives/\">Find by the program you use</a></p></section>\n",
@@ -185,7 +202,7 @@ mod tests {
         let served = std::fs::read_to_string(out.join("home.js")).unwrap();
         let wasm_at = versioned("home.wasm", b"home");
         assert!(
-            served.ends_with(&format!("__wbg_init({{ module_or_path: \"{wasm_at}\" }});\n")),
+            served.ends_with(&format!("__wbg_init({{ module_or_path: \"{}{wasm_at}\" }});\n", base())),
             "{served}"
         );
         assert_eq!(std::fs::read(out.join("home.wasm")).unwrap(), b"home");
@@ -290,6 +307,6 @@ mod tests {
         let pages = pages(&index, &Faces::default());
         let map = sitemap(&pages);
         assert_eq!(map.matches("<url>").count(), pages.len());
-        assert!(map.contains("<loc>https://bloodbath.example/access/</loc>"));
+        assert!(map.contains(&format!("<loc>{SITE}/access/</loc>")));
     }
 }

@@ -874,7 +874,7 @@ mod tests {
         assert_eq!(field("title="), "Attest the release files' build provenance");
         let body = field("body=");
         assert!(
-            body.starts_with(&format!("[BloodBath](https://bloodbath.example/apps/{}/)", app.id())),
+            body.starts_with(&format!("[BloodBath]({}/apps/{}/)", crate::api::SITE, app.id())),
             "{body}"
         );
         assert!(body.contains("the files of 1.2.0 were built"), "{body}");

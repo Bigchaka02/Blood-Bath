@@ -667,7 +667,7 @@ html:has(.jump) { scroll-padding-top: 68px; }
 .thanks { max-width: 680px; margin: 16px auto 0; padding: 4px 18px; border: 1px solid color-mix(in srgb, var(--good) 40%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--good) 8%, var(--page)); }
 
 /* Agents: a document */
-.doc { max-width: 760px; }
+.doc { max-width: 760px; overflow-wrap: break-word; }
 .doc.get-cli { margin: 40px auto 0; max-width: 680px; }
 .doc h2 { margin-top: 40px; font-size: 22px; }
 .get-cli h2 { margin-top: 0; }

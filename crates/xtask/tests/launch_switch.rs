@@ -1,6 +1,6 @@
 //! Until the repository variable BLOODBATH_LIVE is "true", nothing that is
 //! scheduled, publishes or deploys starts by itself. The website also waits
-//! for BLOODBATH_SITE, as it needs a domain.
+//! for BLOODBATH_SITE, as it needs the domain on Cloudflare.
 
 use std::path::Path;
 

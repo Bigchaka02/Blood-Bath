@@ -1,5 +1,5 @@
 //! The public shape of registry data, for agents and other programs:
-//! `bloodbath … --json`, the files under bloodbath.example/api/v1/ and the MCP
+//! `bloodbath … --json`, the files under [`API`]`/v1/` and the MCP
 //! servers all return these records. They are versioned apart from the
 //! index ([`SCHEMA`]), so the index can change without breaking callers.
 //! Fields are only added within a schema version, never renamed or removed.
@@ -18,7 +18,22 @@ use std::collections::BTreeMap;
 
 pub const SCHEMA: u32 = 1;
 
-pub const SITE: &str = "https://bloodbath.example";
+/// The address of the website, without a slash at the end. Only here: what
+/// cannot read it, such as `worker/wrangler.jsonc`, is checked against it.
+macro_rules! site {
+    () => {
+        "https://hadeychaker.com/bloodbath"
+    };
+}
+pub const SITE: &str = site!();
+/// The search API and the remote MCP server, beside the data files.
+pub const API: &str = concat!(site!(), "/api");
+
+/// The path [`SITE`] is under: `/bloodbath`. Empty on a domain of its own.
+pub fn base() -> &'static str {
+    let host = SITE.trim_start_matches("https://");
+    host.find('/').map_or("", |path| &host[path..])
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AppRecord {
@@ -287,7 +302,7 @@ pub struct IncumbentRecord {
     pub aliases: Vec<String>,
     /// Best first: direct before partial, then by stars; partly-Blood apps last.
     pub alternatives: Vec<Alternative>,
-    /// The page on bloodbath.example, when it has alternatives.
+    /// The page on the website, when it has alternatives.
     pub page: Option<String>,
 }
 
@@ -807,7 +822,7 @@ mod tests {
         let index = index();
         let rg = record(&index, index.app("ripgrep").unwrap());
         assert_eq!(rg.name, "ripgrep");
-        assert_eq!(rg.page, "https://bloodbath.example/apps/ripgrep/");
+        assert_eq!(rg.page, format!("{SITE}/apps/ripgrep/"));
         assert_eq!(rg.install, "bloodbath install ripgrep");
         assert!(rg.replaces.iter().any(|r| r.id.as_deref() == Some("grep")));
         assert!(!rg.platforms.is_empty());
@@ -1016,7 +1031,7 @@ mod tests {
         let grep = index.incumbent("grep").unwrap();
         let r = incumbent(&index, grep);
         assert_eq!(r.alternatives[0].id, "ripgrep");
-        assert_eq!(r.page.as_deref(), Some("https://bloodbath.example/alternatives/grep/"));
+        assert_eq!(r.page.as_deref(), Some(format!("{SITE}/alternatives/grep/").as_str()));
         let cats = categories(&index);
         assert_eq!(
             cats.iter().map(|c| c.apps).sum::<usize>(),

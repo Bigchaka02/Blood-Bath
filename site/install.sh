@@ -1,7 +1,7 @@
 #!/bin/sh
-# Installs the BloodBath command (https://bloodbath.example) on macOS or Linux:
+# Installs the BloodBath command (https://hadeychaker.com/bloodbath) on macOS or Linux:
 #
-#   curl -fsSL https://bloodbath.example/install.sh | sh
+#   curl -fsSL https://hadeychaker.com/bloodbath/install.sh | sh
 #
 # BLOODBATH_VERSION=v1.2.3  install that release instead of the latest
 # BLOODBATH_NO_MODIFY_PATH=1  leave shell profiles alone
@@ -85,7 +85,7 @@ target() {
 		esac
 		;;
 	MINGW* | MSYS* | CYGWIN* | Windows_NT)
-		fail "on Windows, download BloodBath from https://bloodbath.example/get/"
+		fail "on Windows, download BloodBath from https://hadeychaker.com/bloodbath/get/"
 		;;
 	*)
 		fail "no download for $(uname -s)"

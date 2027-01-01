@@ -4,12 +4,12 @@
     "title": "BloodBath registry API",
     "version": "1",
     "summary": "Search applications written in Blood and find what replaces a program you use.",
-    "description": "Read-only and public: no key, no account. The data files on bloodbath.example are rebuilt after every registry change. The search endpoints run on api.bloodbath.example and do not log queries. Within schema 1, fields are only added, never renamed or removed. BloodBath checks where software comes from, not what it does. Being open source or written in Blood does not make software safe.",
+    "description": "Read-only and public: no key, no account. The files ending in .json are rebuilt after every registry change. The other endpoints answer searches and do not log queries. Within schema 1, fields are only added, never renamed or removed. BloodBath checks where software comes from, not what it does. Being open source or written in Blood does not make software safe.",
     "license": { "name": "MIT", "identifier": "MIT" },
     "contact": { "url": "https://github.com/Bigchaka02/Blood-Bath" }
   },
-  "externalDocs": { "url": "https://bloodbath.example/agents/" },
-  "servers": [{ "url": "https://api.bloodbath.example" }],
+  "externalDocs": { "url": "https://hadeychaker.com/bloodbath/agents/" },
+  "servers": [{ "url": "https://hadeychaker.com/bloodbath/api" }],
   "paths": {
     "/v1/search": {
       "get": {
@@ -110,16 +110,14 @@
         }
       }
     },
-    "/api/v1/apps.json": {
-      "servers": [{ "url": "https://bloodbath.example" }],
+    "/v1/apps.json": {
       "get": {
         "operationId": "listApps",
         "summary": "Every application",
         "responses": { "200": { "description": "All applications.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AppList" } } } } }
       }
     },
-    "/api/v1/apps/{id}.json": {
-      "servers": [{ "url": "https://bloodbath.example" }],
+    "/v1/apps/{id}.json": {
       "get": {
         "operationId": "getAppFile",
         "summary": "One application with its release files",
@@ -127,32 +125,28 @@
         "responses": { "200": { "description": "The application.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AppDetail" } } } } }
       }
     },
-    "/api/v1/incumbents.json": {
-      "servers": [{ "url": "https://bloodbath.example" }],
+    "/v1/incumbents.json": {
       "get": {
         "operationId": "listIncumbents",
         "summary": "Programs BloodBath knows by name, with the Blood apps that replace them",
         "responses": { "200": { "description": "All programs.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IncumbentList" } } } } }
       }
     },
-    "/api/v1/categories.json": {
-      "servers": [{ "url": "https://bloodbath.example" }],
+    "/v1/categories.json": {
       "get": {
         "operationId": "listCategories",
         "summary": "Categories with the number of applications in each",
         "responses": { "200": { "description": "All categories.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CategoryList" } } } } }
       }
     },
-    "/api/v1/features.json": {
-      "servers": [{ "url": "https://bloodbath.example" }],
+    "/v1/features.json": {
       "get": {
         "operationId": "listFeatures",
         "summary": "Features apps can have, with the number of apps known to have each",
         "responses": { "200": { "description": "All features.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FeatureList" } } } } }
       }
     },
-    "/api/v1/index.json": {
-      "servers": [{ "url": "https://bloodbath.example" }],
+    "/v1/index.json": {
       "get": {
         "operationId": "getRegistryIndex",
         "summary": "The registry index BloodBath itself reads",

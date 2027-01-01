@@ -1,4 +1,4 @@
-//! What bloodbath.example runs in the browser, but for site/theme.js. Every page loads the
+//! What the website runs in the browser, but for site/theme.js. Every page loads the
 //! `site` build; the front page loads `home`, built with the `search`
 //! feature, which adds the catalog and bloodbath-core's own search.
 

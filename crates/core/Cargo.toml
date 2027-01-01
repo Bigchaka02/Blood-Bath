@@ -24,7 +24,10 @@ name = "bloodbath-site"
 path = "src/bin/bloodbath-site.rs"
 required-features = ["site"]
 
-# Runs bloodbath-site, so it needs the same feature.
+# These run bloodbath-site, so they need the same feature.
+[[test]]
+name = "address"
+required-features = ["site"]
 [[test]]
 name = "site_programs"
 required-features = ["site"]

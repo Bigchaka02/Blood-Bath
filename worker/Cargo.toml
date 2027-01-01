@@ -1,6 +1,6 @@
 [package]
 name = "bloodbath-worker"
-description = "api.bloodbath.example on Cloudflare Workers: a thin shell around bloodbath-api"
+description = "The website and its API on Cloudflare Workers: a thin shell around bloodbath-api"
 version = "0.0.0"
 edition = "2024"
 license = "MIT"

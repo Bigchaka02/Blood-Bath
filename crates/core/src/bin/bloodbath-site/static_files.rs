@@ -12,7 +12,7 @@ const STYLE: &str = include_str!("../../../../../site/style.css");
 pub(super) const BADGE: &str = "badge.svg";
 const LISTED_BADGE: &[u8] = include_bytes!("../../../../../site/badge.svg");
 
-/// `curl -fsSL https://bloodbath.example/install.sh | sh` installs the command
+/// `curl -fsSL <SITE>/install.sh | sh` installs the command
 /// on Linux. Served once there is a release for it to download.
 pub(super) const INSTALL_SH: (&str, &[u8]) = ("install.sh", include_bytes!("../../../../../site/install.sh"));
 
@@ -158,8 +158,8 @@ fn top_level_rules(css: &str) -> Vec<(&str, &str)> {
 }
 
 /// The address of a stylesheet, script, font or picture, with a version
-/// taken from its contents: `/style.css?v=1a2b3c4d5e`. The host lets browsers
-/// keep these files for hours, so a changed file needs a new address to reach
+/// taken from its contents: `/style.css?v=1a2b3c4d5e`. A cache may
+/// keep these files for a while, so a changed file needs a new address to reach
 /// visitors with the pages that need it.
 pub(super) fn asset(name: &str) -> String {
     static ADDRESSES: LazyLock<BTreeMap<&str, String>> = LazyLock::new(|| {

@@ -1,13 +1,11 @@
 //! Facts about BloodBath itself: its addresses, its newest release and its
 //! stars.
 
+pub(super) use bloodbath_core::api::{API, SITE};
 use bloodbath_core::platform::Platform;
 use bloodbath_core::registry::Index;
 use bloodbath_core::self_update;
 
-pub(super) const SITE: &str = "https://bloodbath.example";
-/// The Cloudflare Worker with the search API and the remote MCP server (`worker/`).
-pub(super) const API: &str = "https://api.bloodbath.example";
 pub(super) const REPO: &str = "https://github.com/Bigchaka02/Blood-Bath";
 /// Every page sends no referrer. Links to BloodBath's repository send the
 /// origin alone, never the page, so GitHub's traffic page can count the site.
@@ -25,12 +23,6 @@ pub(super) const BUILD: [&str; 2] = [
     "cargo install --locked --git https://github.com/Bigchaka02/Blood-Bath bloodbath",
 ];
 pub(super) const NEEDS: &str = "Linux or a Mac with Apple silicon, and Rust 1.89 or later";
-
-/// Whether the site has an address of its own yet: `.example` is a
-/// placeholder that leads nowhere, so nothing asks people to copy it.
-pub(super) fn has_address() -> bool {
-    !SITE.ends_with(".example")
-}
 
 /// BloodBath's own files, from its newest release in the index. Empty until
 /// there is one.

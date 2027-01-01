@@ -3,6 +3,7 @@
 //! VirusTotal key; the `source` and `sandbox` jobs each add one check per app
 //! as a [`Part`]; the `verdict` job combines them.
 
+use bloodbath_core::api::SITE;
 use bloodbath_core::compat::Exit;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -407,7 +408,7 @@ pub(super) fn one_line(s: &str) -> String {
     s.replace(['\n', '\r'], " ").replace('|', "/")
 }
 
-/// After the merge each added app has a page on bloodbath.example, and its
+/// After the merge each added app has a page on the website, and its
 /// makers can link to it from their README.
 fn badges(apps: &[AppReview]) -> String {
     let lines: String = apps
@@ -415,7 +416,7 @@ fn badges(apps: &[AppReview]) -> String {
         .filter(|a| a.added)
         .map(|a| {
             format!(
-                "[![Listed on BloodBath](https://bloodbath.example/badge.svg)](https://bloodbath.example/apps/{}/)\n",
+                "[![Listed on BloodBath]({SITE}/badge.svg)]({SITE}/apps/{}/)\n",
                 plain(&a.id)
             )
         })
@@ -424,7 +425,7 @@ fn badges(apps: &[AppReview]) -> String {
         return String::new();
     }
     format!(
-        "### After the merge\n\nOnce the site updates, the app's page is on bloodbath.example. \
+        "### After the merge\n\nOnce the site updates, its page is on the website. \
          If you make it, add this badge to its README so your users find it there:\n\n```markdown\n{lines}```\n\n"
     )
 }
@@ -929,7 +930,7 @@ mod tests {
         let v = verdict(vec![app("tool", &[Outcome::Pass])], passed("tool"), true).unwrap();
         assert_eq!(v.outcome, Outcome::Pass);
         assert!(v.comment.starts_with(MARKER) && v.comment.contains("merges once CI passes"));
-        assert!(v.comment.contains("https://bloodbath.example/apps/tool/"));
+        assert!(v.comment.contains(&format!("{SITE}/apps/tool/")));
         let v = verdict(vec![app("tool", &[Outcome::Pass])], passed("tool"), false).unwrap();
         assert!(v.comment.contains("adds the `merge` label to merge it"));
     }

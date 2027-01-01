@@ -1,6 +1,6 @@
 [package]
 name = "bloodbath-api"
-description = "What api.bloodbath.example answers: the search API and the read-only remote MCP server"
+description = "What the website answers under /api: the search API and the read-only remote MCP server"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

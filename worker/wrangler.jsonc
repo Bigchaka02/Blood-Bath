@@ -1,8 +1,13 @@
-// Deploy: `npx wrangler deploy` (runs the build below). CI deploys on main.
+// The website and its API, on one address. Deployed by .github/workflows/site.yml.
+// The address is `SITE` in crates/core/src/api.rs; a test checks that the
+// routes and the base path here agree with it.
 {
-  "name": "bloodbath-api",
+  "name": "bloodbath",
   "main": "build/index.js",
   "compatibility_date": "2026-12-16",
+  // Without this flag a browser that opens an address of the API itself gets
+  // the 404 page: for page visits Cloudflare would not ask the Worker.
+  "compatibility_flags": ["assets_navigation_has_no_effect"],
   // CI builds first and sets BLOODBATH_PREBUILT, so the deploy step (which
   // holds the token) runs no build scripts.
   "build": {
@@ -10,12 +15,20 @@
   },
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "api.bloodbath.example", "custom_domain": true }],
-  "cache": { "enabled": false },
-  "vars": {
-    // index.json and the other public files, built by the Site workflow.
-    "DATA_URL": "https://bloodbath.example/api/v1"
+  // Nothing else on the domain reaches this Worker.
+  "routes": [
+    { "pattern": "hadeychaker.com/bloodbath", "zone_name": "hadeychaker.com" },
+    { "pattern": "hadeychaker.com/bloodbath/*", "zone_name": "hadeychaker.com" }
+  ],
+  // What bloodbath-site wrote. Served without running the Worker, which gets
+  // the requests that match no file.
+  "assets": {
+    "directory": "../_site",
+    "base_path": "/bloodbath",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page"
   },
+  "cache": { "enabled": false },
   "ratelimits": [
     { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }
   ],

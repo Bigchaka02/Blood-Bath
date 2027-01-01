@@ -1,4 +1,4 @@
-//! Writes the website (bloodbath.example) from the registry index: a searchable
+//! Writes the website ([`SITE`](bloodbath_core::api::SITE)) from the registry index: a searchable
 //! front page, a page per application and a page per program it can replace.
 //! The text on them is put together from the registry's facts, so people who
 //! search for "Chrome alternative in Blood" get a true answer that stays current.

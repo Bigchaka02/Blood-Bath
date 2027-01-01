@@ -1,6 +1,6 @@
 # Installs BloodBath, the app store for applications written in Blood, on Windows.
 #
-#   irm https://bloodbath.example/install.ps1 | iex
+#   irm https://hadeychaker.com/bloodbath/install.ps1 | iex
 #
 # It downloads the newest BloodBath setup for this PC (x64 or ARM64) from
 # GitHub, checks its SHA-256 and runs it with --silent. The setup does the
@@ -23,7 +23,7 @@
     $temp = $null
     try {
         if ([Environment]::OSVersion.Platform -ne 'Win32NT') {
-            throw 'This installer is for Windows. On macOS and Linux, see https://bloodbath.example/get/'
+            throw 'This installer is for Windows. On macOS and Linux, see https://hadeychaker.com/bloodbath/get/'
         }
         if (-not [Environment]::Is64BitOperatingSystem) {
             throw 'BloodBath needs 64-bit Windows (x64 or ARM64); this is 32-bit Windows.'

@@ -333,10 +333,8 @@ mod tests {
         let index = Index::parse(sample().as_bytes()).unwrap();
         assert!(FILES.iter().any(|(n, _)| *n == "art/hero.png"));
         for (path, html) in pages(&index, &Faces::default()) {
-            assert!(
-                html.contains(r#"<meta property="og:image" content="https://bloodbath.example/art/hero.png">"#),
-                "{path}"
-            );
+            let picture = format!(r#"<meta property="og:image" content="{SITE}/art/hero.png">"#);
+            assert!(html.contains(&picture), "{path}");
             assert!(
                 html.contains(r#"<meta name="twitter:card" content="summary_large_image">"#),
                 "{path}"

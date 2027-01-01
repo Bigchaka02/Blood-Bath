@@ -161,7 +161,7 @@ fn uninstall_entry_has_exactly_these_values() {
         ("UninstallString", text(&quoted)),
         ("QuietUninstallString", text(&quoted)),
         ("DisplayIcon", text(&exe)),
-        ("URLInfoAbout", text("https://bloodbath.example")),
+        ("URLInfoAbout", text(crate::api::SITE)),
         ("NoModify", Value::Number(1)),
         ("NoRepair", Value::Number(1)),
         ("EstimatedSize", Value::Number(4321)),

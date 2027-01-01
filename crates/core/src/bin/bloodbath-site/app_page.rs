@@ -1,7 +1,7 @@
 //! An application's own page.
 
 use crate::access_page::access_link;
-use crate::bloodbath::{REPO, SITE, TO_REPO, has_address, own_stars};
+use crate::bloodbath::{REPO, SITE, TO_REPO, own_stars};
 use crate::cards::{access_class, card, flags, relation_badge, tile};
 use crate::downloads::{buttons, computers, on_windows, sources};
 use crate::get_page::get_panel;
@@ -200,10 +200,9 @@ fn donate(app: &App) -> String {
     out
 }
 
-/// The badge snippet, for the people who make the app. It holds the site's
-/// address, so there is none before the site has one.
+/// The badge snippet, for the people who make the app.
 fn listed_on(app: &App) -> String {
-    if !has_address() || app.manifest.repository.trim_end_matches('/').eq_ignore_ascii_case(REPO) {
+    if app.manifest.repository.trim_end_matches('/').eq_ignore_ascii_case(REPO) {
         return String::new();
     }
     let name = esc(&app.manifest.name);
@@ -562,11 +561,11 @@ mod tests {
     }
 
     #[test]
-    fn an_app_page_offers_no_badge_before_the_site_has_an_address() {
+    fn an_app_page_offers_its_badge() {
         let index = Index::parse(sample().as_bytes()).unwrap();
         let app = index.app("ripgrep").unwrap();
-        assert_eq!(listed_on(app).is_empty(), !has_address());
-        assert!(listed_markdown(app).ends_with("/apps/ripgrep/)"));
+        let markdown = format!("[![Listed on BloodBath]({SITE}/badge.svg)]({SITE}/apps/ripgrep/)");
+        assert!(listed_on(app).contains(&esc(&markdown)));
     }
 
     #[test]

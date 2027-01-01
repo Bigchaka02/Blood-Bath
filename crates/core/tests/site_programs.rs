@@ -2,6 +2,7 @@
 //! website as `bloodbath-site` writes it, and the records in site/programs/
 //! that say each logo may be shown.
 
+use bloodbath_core::api::base;
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -81,7 +82,8 @@ fn site() -> &'static Site {
             .map(|i| (string(&i["id"]), string(&i["name"])))
             .collect();
         Site {
-            page: page.unwrap(),
+            // Links as they are in the folder, without the path the site is under.
+            page: page.unwrap().replace(&format!("\"{}/", base()), "\"/"),
             programs,
             icons,
             names,

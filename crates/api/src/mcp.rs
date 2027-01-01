@@ -361,6 +361,7 @@ enum Call<'a> {
 mod tests {
     use crate::tests::{call, index, with_features};
     use crate::{MAX_BODY, Response};
+    use bloodbath_core::api::API;
     use serde_json::{Value, json};
 
     fn post(msg: &Value) -> Response {
@@ -501,7 +502,7 @@ mod tests {
                 .to_string();
         let req = crate::Request {
             method: "POST",
-            url: "https://api.bloodbath.example/mcp",
+            url: &format!("{API}/mcp"),
             body: Some(body.as_bytes()),
             protocol_version: None,
         };
@@ -606,11 +607,11 @@ mod tests {
         let bad_method = post(&json!({ "jsonrpc": "2.0", "id": 7, "method": 7 }));
         assert_eq!(bad_method.value()["error"]["code"], -32600);
 
-        let full = "https://api.bloodbath.example/mcp";
+        let full = format!("{API}/mcp");
         let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" }).to_string();
         let req = crate::Request {
             method: "POST",
-            url: full,
+            url: &full,
             body: Some(body.as_bytes()),
             protocol_version: Some("2020-01-01"),
         };
@@ -622,7 +623,7 @@ mod tests {
         let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "search_apps", "arguments": { "query": "grep" } } }).to_string();
         let req = crate::Request {
             method: "POST",
-            url: "https://api.bloodbath.example/mcp",
+            url: &format!("{API}/mcp"),
             body: Some(body.as_bytes()),
             protocol_version: None,
         };

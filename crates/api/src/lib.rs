@@ -1,15 +1,14 @@
 //! Everything here is plain Rust over `bloodbath_core`: the Worker in
-//! `worker/` only fetches `index.json`, reads the request and writes the
+//! `worker/` only loads `index.json`, reads the request and writes the
 //! response. Search, records and ranking are the same code the CLI, the app
 //! and the site generator use, so they cannot drift apart. Requests, queries
 //! and bodies are never logged.
 
-pub mod data;
 pub mod mcp;
 
 pub use bloodbath_core;
 
-use bloodbath_core::api;
+use bloodbath_core::api::{self, API, SITE};
 use bloodbath_core::features::CATEGORIES;
 use bloodbath_core::platform::Os;
 use bloodbath_core::registry::{App, Index, normalize};
@@ -18,11 +17,6 @@ use percent_encoding::percent_decode_str;
 use serde::Serialize;
 use serde_json::{Value, json};
 use url::Url;
-
-pub const API: &str = "https://api.bloodbath.example";
-pub const SITE: &str = "https://bloodbath.example";
-pub const DOCS: &str = "https://bloodbath.example/agents/";
-pub const OPENAPI: &str = "https://bloodbath.example/api/v1/openapi.json";
 
 pub const MAX_QUERY_CHARS: usize = 200;
 pub const DEFAULT_LIMIT: usize = 20;
@@ -146,7 +140,20 @@ pub fn limit_key(ip: Option<&str>) -> String {
     }
 }
 
-/// `data` is `None` while there is no good registry copy.
+/// The path below [`API`] that `url` names, such as `/v1/search`, or `/` for the
+/// API itself. `None` outside the API, where the website is.
+pub fn path(url: &str) -> Option<String> {
+    let url = Url::parse(url).ok()?;
+    let under = url.path().strip_prefix(api::base())?;
+    let path = under.strip_prefix(&API[SITE.len()..])?;
+    let trimmed = path.trim_end_matches('/');
+    match trimmed {
+        "" => Some("/".into()),
+        _ => path.starts_with('/').then(|| trimmed.into()),
+    }
+}
+
+/// `data` is `None` when the registry could not be read.
 pub fn handle(req: &Request, data: Option<&Index>) -> Response {
     if req.method == "OPTIONS" {
         return finished(Response::empty(204));
@@ -160,8 +167,9 @@ pub fn handle(req: &Request, data: Option<&Index>) -> Response {
 
 fn route(req: &Request, data: Option<&Index>) -> Result<Response, Response> {
     let url = Url::parse(req.url).map_err(|_| error(400, "Bad request URL."))?;
-    let trimmed = url.path().trim_end_matches('/');
-    let path = if trimmed.is_empty() { "/" } else { trimmed };
+    let not_found = || error(404, &format!("Not found. See {SITE}/agents/"));
+    let path = path(req.url).ok_or_else(not_found)?;
+    let path = path.as_str();
     let data = || data.ok_or_else(unavailable);
 
     if path == "/mcp" {
@@ -176,25 +184,26 @@ fn route(req: &Request, data: Option<&Index>) -> Result<Response, Response> {
     }
 
     if path == "/" {
+        let endpoints = [
+            "/v1/search?q=",
+            "/v1/apps/{id}",
+            "/v1/alternatives/{program}",
+            "/v1/features",
+            "/v1/resolve?q=",
+            "/v1/compare?apps=",
+        ];
         let about = json!({
             "name": "BloodBath registry API",
-            "docs": DOCS,
-            "openapi": OPENAPI,
+            "docs": format!("{SITE}/agents/"),
+            "openapi": format!("{API}/v1/openapi.json"),
             "mcp": format!("{API}/mcp"),
-            "endpoints": [
-                "/v1/search?q=",
-                "/v1/apps/{id}",
-                "/v1/alternatives/{program}",
-                "/v1/features",
-                "/v1/resolve?q=",
-                "/v1/compare?apps=",
-            ],
+            "endpoints": endpoints.map(|path| format!("{API}{path}")),
         });
         return Ok(Response::json(200, &about).header("cache-control", CACHE));
     }
     if path == "/openapi.json" {
         return Ok(Response::empty(302)
-            .header("location", OPENAPI)
+            .header("location", format!("{API}/v1/openapi.json"))
             .header("cache-control", CACHE));
     }
 
@@ -265,7 +274,7 @@ fn route(req: &Request, data: Option<&Index>) -> Result<Response, Response> {
         let apps = apps_by_id(index, &ids).map_err(|id| {
             error(
                 404,
-                &format!("No application with id \"{id}\". Search with /v1/search?q=."),
+                &format!("No application with id \"{id}\". Search with {API}/v1/search?q=."),
             )
         })?;
         let comparison = compare_apps(index, &apps, &features).map_err(bad)?;
@@ -276,7 +285,10 @@ fn route(req: &Request, data: Option<&Index>) -> Result<Response, Response> {
         let index = data()?;
         return match id.and_then(|id| get_app(index, &id)) {
             Some(app) => Ok(Response::json(200, &app).header("cache-control", CACHE)),
-            None => Err(error(404, "No application with this id. Search with /v1/search?q=.")),
+            None => Err(error(
+                404,
+                &format!("No application with this id. Search with {API}/v1/search?q=."),
+            )),
         };
     }
 
@@ -290,12 +302,12 @@ fn route(req: &Request, data: Option<&Index>) -> Result<Response, Response> {
             Some(inc) => Ok(Response::json(200, &inc).header("cache-control", CACHE)),
             None => Err(error(
                 404,
-                "BloodBath does not know this program. Search with /v1/search?q=.",
+                &format!("BloodBath does not know this program. Search with {API}/v1/search?q=."),
             )),
         };
     }
 
-    Err(error(404, &format!("Not found. See {DOCS}")))
+    Err(not_found())
 }
 
 /// Every value of a list parameter, given comma separated, repeated or both.
@@ -529,7 +541,7 @@ pub(crate) mod tests {
     }
 
     pub fn call(method: &str, url: &str, body: Option<&[u8]>) -> Response {
-        let full = format!("https://api.bloodbath.example{url}");
+        let full = format!("{API}{url}");
         handle(
             &Request {
                 method,
@@ -686,7 +698,7 @@ pub(crate) mod tests {
     fn apps_carry_their_features_and_where_each_claim_comes_from() {
         let index = with_a_claim();
         let answer = |method: &str, url: &str, body: Option<&[u8]>| {
-            let full = format!("https://api.bloodbath.example{url}");
+            let full = format!("{API}{url}");
             let req = Request {
                 method,
                 url: &full,
@@ -797,7 +809,7 @@ aliases = ["ai"]
     }
 
     pub fn ask(url: &str) -> Response {
-        let full = format!("https://api.bloodbath.example{url}");
+        let full = format!("{API}{url}");
         let req = Request {
             method: "GET",
             url: &full,
@@ -1011,7 +1023,7 @@ aliases = ["ai"]
             .map(|a| a["id"].as_str().unwrap())
             .collect();
         assert_eq!(apps, ["alacritty", "wezterm", "zellij"]);
-        assert_eq!(v["apps"][0]["page"], "https://bloodbath.example/apps/alacritty/");
+        assert_eq!(v["apps"][0]["page"], format!("{SITE}/apps/alacritty/"));
         let splits = &v["features"][1];
         assert_eq!(splits["id"], "splits");
         let states: Vec<Value> = splits["cells"]
@@ -1071,12 +1083,20 @@ aliases = ["ai"]
         assert_eq!(pre.get("access-control-allow-origin"), Some("*"));
 
         let root = get("/");
-        assert_eq!(root.value()["mcp"], "https://api.bloodbath.example/mcp");
-        assert_eq!(get("/openapi.json").get("location"), Some(OPENAPI));
+        assert_eq!(root.value()["mcp"], format!("{API}/mcp"));
+        assert_eq!(
+            get("/openapi.json").get("location"),
+            Some(format!("{API}/v1/openapi.json").as_str())
+        );
 
         let missing = get("/nope");
         assert_eq!(missing.status, 404);
-        assert!(missing.value()["error"].as_str().unwrap().contains(DOCS));
+        assert!(
+            missing.value()["error"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("{SITE}/agents/"))
+        );
         assert_eq!(missing.get("x-content-type-options"), Some("nosniff"));
 
         let post = call("POST", "/v1/search?q=x", Some(b"{}"));
@@ -1136,7 +1156,7 @@ aliases = ["ai"]
 
     #[test]
     fn the_host_and_scheme_do_not_change_the_answer() {
-        let about = |url| {
+        let about = |url: &str| {
             let req = Request {
                 method: "GET",
                 url,
@@ -1145,14 +1165,25 @@ aliases = ["ai"]
             };
             handle(&req, None)
         };
-        assert_eq!(about("http://localhost:8787/"), about("https://api.bloodbath.example/"));
+        let local = format!("http://localhost:8787{}/api", api::base());
+        assert_eq!(about(&local).status, 200);
+        assert_eq!(about(&local), about(&format!("{API}/")));
+    }
+
+    #[test]
+    fn only_addresses_below_the_api_are_the_apis() {
+        assert_eq!(path(API).as_deref(), Some("/"));
+        assert_eq!(path(&format!("{API}/v1/search/?q=a/b")).as_deref(), Some("/v1/search"));
+        for page in ["", "/", "/apps/jq/", "/apiary", "/API/v1/search"] {
+            assert_eq!(path(&format!("{SITE}{page}")), None, "{page}");
+        }
     }
 
     #[test]
     fn no_data_is_a_503_with_retry_after() {
         let req = Request {
             method: "GET",
-            url: "https://api.bloodbath.example/v1/search?q=grep",
+            url: &format!("{API}/v1/search?q=grep"),
             body: None,
             protocol_version: None,
         };
@@ -1161,10 +1192,7 @@ aliases = ["ai"]
         assert_eq!(res.get("retry-after"), Some("60"));
         assert_eq!(res.get("cache-control"), Some("no-store"));
         // The root and the docs pointer need no data.
-        let root = Request {
-            url: "https://api.bloodbath.example/",
-            ..req
-        };
+        let root = Request { url: API, ..req };
         assert_eq!(handle(&root, None).status, 200);
     }
 

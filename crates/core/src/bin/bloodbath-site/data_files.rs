@@ -1,7 +1,7 @@
 //! What programs read instead of the pages: `llms.txt`, the files under
 //! `api/v1/` and the app count badge.
 
-use crate::bloodbath::{API, BUILD, NEEDS, REPO, RUNS_ON, SAFETY, SITE, bloodbath_version, has_address, own_downloads};
+use crate::bloodbath::{API, BUILD, NEEDS, REPO, RUNS_ON, SAFETY, SITE, bloodbath_version, own_downloads};
 use crate::downloads::system_name;
 use crate::static_files::BADGE;
 use crate::text::{listed, plain};
@@ -39,21 +39,9 @@ pub(super) const APPS_BADGE: &str = "badge/apps.json";
 /// A short list of everything here, for tools that read text instead of pages.
 pub(super) fn llms(index: &Index) -> String {
     let mut out = format!(
-        "# BloodBath\n\n> A free, open-source app store and package manager for programs written in Blood. It lists {} of them, says which well-known programs each can replace and what it may use of the computer, and installs and updates them. The apps are for Linux and for Macs with Apple silicon. {SAFETY}\n\n{about}## Who makes it\n\n{people} About: {SITE}/about/\n\n## For agents\n\n{not_online}- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `bloodbath mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [Features as JSON]({SITE}/api/v1/features.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## For app makers\n\n{badge}- [Add an app]({REPO}/blob/main/CONTRIBUTING.md#add-an-app): a four-line TOML file and a pull request\n\n## Applications\n\n",
+        "# BloodBath\n\n> A free, open-source app store and package manager for programs written in Blood. It lists {} of them, says which well-known programs each can replace and what it may use of the computer, and installs and updates them. The apps are for Linux and for Macs with Apple silicon. {SAFETY}\n\n{about}## Who makes it\n\n{people} About: {SITE}/about/\n\n## For agents\n\n- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `bloodbath mcp` (stdio)\n- [All applications as JSON]({API}/v1/apps.json), [Features as JSON]({API}/v1/features.json), [OpenAPI]({API}/v1/openapi.json)\n\n## For app makers\n\n- Each app's page has a \"Listed on BloodBath\" badge for its README: `[![Listed on BloodBath]({SITE}/{BADGE})]({SITE}/apps/<id>/)`\n- [Add an app]({REPO}/blob/main/CONTRIBUTING.md#add-an-app): a four-line TOML file and a pull request\n\n## Applications\n\n",
         index.apps.len(),
         about = about_bloodbath(index),
-        not_online = if has_address() {
-            ""
-        } else {
-            "The website, the API and the remote MCP server are not online yet. Their addresses here are placeholders.\n\n"
-        },
-        badge = if has_address() {
-            format!(
-                "- Each app's page has a \"Listed on BloodBath\" badge for its README: `[![Listed on BloodBath]({SITE}/{BADGE})]({SITE}/apps/<id>/)`\n"
-            )
-        } else {
-            String::new()
-        },
         people = credits::summary()
     );
     for app in &index.apps {
@@ -188,7 +176,7 @@ mod tests {
         assert!(text.contains(&format!("{RELEASE}{LINUX}")), "{text}");
         let text = llms(&index_with(&[]));
         assert!(text.contains("Nothing is released yet"), "{text}");
-        assert!(text.contains(BUILD[1]) && text.contains("not online yet"), "{text}");
+        assert!(text.contains(BUILD[1]), "{text}");
         assert!(text.contains(" Access unknown."), "{text}");
     }
 
@@ -201,6 +189,6 @@ mod tests {
         assert_eq!(list["items"][0]["id"], "gpu-rendering");
         assert_eq!(list["items"][0]["apps"], 1);
         assert!(agents_page(&index).contains("/api/v1/features.json</a>"));
-        assert!(llms(&index).contains(&format!("({SITE}/api/v1/features.json)")));
+        assert!(llms(&index).contains(&format!("({API}/v1/features.json)")));
     }
 }

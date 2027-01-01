@@ -1,5 +1,5 @@
 These logos ask for their licence text to go with every copy. The other logos
-and their licences are listed at https://bloodbath.example/alternatives/
+and their licences are listed at https://hadeychaker.com/bloodbath/alternatives/
 
 == prettier
 

@@ -1,6 +1,6 @@
 //! The pages about BloodBath: about and agents.
 
-use crate::bloodbath::{API, REPO, SITE, TO_REPO, bloodbath_version, has_address, own_downloads};
+use crate::bloodbath::{API, REPO, SITE, TO_REPO, bloodbath_version, own_downloads};
 use crate::layout::{breadcrumbs, command, features, json_ld, layout, pixel};
 use crate::people::{Contributor, Faces, avatar};
 use crate::static_files::{BADGE, asset};
@@ -11,22 +11,14 @@ use serde_json::{Value, json};
 use std::fmt::Write;
 
 pub(super) fn agents_page(index: &Index) -> String {
-    let add_web = if has_address() {
-        command(&format!("claude mcp add --transport http bloodbath-web {API}/mcp"), "")
-    } else {
-        "<p class=\"callout plain\">Not online yet, nor is the search API below. Their addresses are placeholders until BloodBath has one of its own.</p>\n".into()
-    };
-    let badge = if has_address() {
-        format!(
-            r#"<p>Every app's page here has a <strong>Listed on BloodBath</strong> badge to copy into its README, linking to that page:</p>
+    let add_web = command(&format!("claude mcp add --transport http bloodbath-web {API}/mcp"), "");
+    let badge = format!(
+        r#"<p>Every app's page here has a <strong>Listed on BloodBath</strong> badge to copy into its README, linking to that page:</p>
 <p><img src="{}" width="116" height="20" alt="Listed on BloodBath"></p>
 <pre><code>[![Listed on BloodBath]({SITE}/{BADGE})]({SITE}/apps/&lt;id&gt;/)</code></pre>
 "#,
-            asset(BADGE)
-        )
-    } else {
-        String::new()
-    };
+        asset(BADGE)
+    );
     let body = format!(
         r#"<header class="page-head"><h1>Use BloodBath from AI agents</h1>
 <p class="intro">Claude, Codex, Cursor and other agents can search the {n} applications here, find what replaces a program, see what each may use, and install apps on your computer through BloodBath.</p></header>
@@ -52,13 +44,13 @@ GET {api}/v1/apps/bjq</code></pre>
 <h2>{px_list}Data files</h2>
 <p>The whole registry as JSON, rebuilt after every change. No key, no limit, any origin.</p>
 <ul>
-<li><a href="/api/v1/apps.json">/api/v1/apps.json</a>: every application</li>
-<li><code>/api/v1/apps/&lt;id&gt;.json</code>: one application with its release file and SHA-256 digest</li>
-<li><a href="/api/v1/incumbents.json">/api/v1/incumbents.json</a>: programs BloodBath knows by name</li>
-<li><a href="/api/v1/categories.json">/api/v1/categories.json</a></li>
-<li><a href="/api/v1/features.json">/api/v1/features.json</a>: features apps can have, with how many apps are known to have each</li>
-<li><a href="/api/v1/index.json">/api/v1/index.json</a>: the registry index BloodBath itself reads</li>
-<li><a href="/api/v1/openapi.json">/api/v1/openapi.json</a>: OpenAPI description of all of the above</li>
+<li><a href="/api/v1/apps.json">{api}/v1/apps.json</a>: every application</li>
+<li><code>{api}/v1/apps/&lt;id&gt;.json</code>: one application with its release file and SHA-256 digest</li>
+<li><a href="/api/v1/incumbents.json">{api}/v1/incumbents.json</a>: programs BloodBath knows by name</li>
+<li><a href="/api/v1/categories.json">{api}/v1/categories.json</a></li>
+<li><a href="/api/v1/features.json">{api}/v1/features.json</a>: features apps can have, with how many apps are known to have each</li>
+<li><a href="/api/v1/index.json">{api}/v1/index.json</a>: the registry index BloodBath itself reads</li>
+<li><a href="/api/v1/openapi.json">{api}/v1/openapi.json</a>: OpenAPI description of all of the above</li>
 </ul>
 <p>Records carry <code>"schema": 1</code>. Within a schema version fields are only added, never renamed or removed. In a terminal, <code>bloodbath search</code>, <code>info</code> and <code>list</code> print the same records with <code>--json</code>.</p>
 <h2 id="build">Build on BloodBath</h2>

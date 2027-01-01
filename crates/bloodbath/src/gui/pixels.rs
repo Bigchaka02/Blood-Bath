@@ -1,4 +1,4 @@
-//! The pixel look of bloodbath.example, drawn from plain quads: a dissolve along
+//! The pixel look of the website, drawn from plain quads: a dissolve along
 //! the top edge of a card, and small pixel icons. Every cell comes from a
 //! small deterministic function, so the art is the same on every frame and
 //! every computer, and fits any width.
