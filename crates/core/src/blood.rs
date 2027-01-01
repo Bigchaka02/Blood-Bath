@@ -20,16 +20,20 @@ const TRAP_TEXT: &[u8] = b"blood trap: %s in %.*s";
 /// ARM64, also inside a universal file. `None` when Blood did not compile it.
 /// Code in other languages that is linked into it cannot be told from the file.
 pub fn detect(program: &[u8]) -> Option<Platform> {
+    signs(program).map(|(platform, _)| platform)
+}
+
+/// What [`detect`] found, and whether only the text shows it.
+fn signs(program: &[u8]) -> Option<(Platform, bool)> {
+    let found = |marked: Option<bool>, program: &[u8], os, arch| match marked {
+        Some(true) => Some((Platform { os, arch }, false)),
+        _ => has_trap_text(program).then_some((Platform { os, arch }, true)),
+    };
     if let Some(arch) = elf_arch(program) {
-        let marked = has_elf_mark(program) == Some(true) || has_trap_text(program);
-        return marked.then_some(Platform { os: Os::Linux, arch });
+        return found(has_elf_mark(program), program, Os::Linux, arch);
     }
     let mac = mac_program(program)?;
-    let marked = has_macho_mark(mac) == Some(true) || has_trap_text(mac);
-    marked.then_some(Platform {
-        os: Os::Macos,
-        arch: Arch::Aarch64,
-    })
+    found(has_macho_mark(mac), mac, Os::Macos, Arch::Aarch64)
 }
 
 /// A program for a system [`detect`] knows, whatever compiled it. An ELF
@@ -163,6 +167,10 @@ pub struct Program {
     /// In bytes. 0: not recorded.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub size: u64,
+    /// Only the runtime's text shows that it is Blood's, which a program that
+    /// holds another one, or looks for that text, has too. Not in the index.
+    #[serde(skip)]
+    pub by_text: bool,
 }
 
 fn is_zero(n: &u64) -> bool {
@@ -172,10 +180,12 @@ fn is_zero(n: &u64) -> bool {
 impl Program {
     /// The program `name`, whose file holds `bytes` and is for `platform`.
     pub fn read(name: String, bytes: &[u8], platform: Platform) -> Program {
+        let signs = signs(bytes).filter(|(made_for, _)| *made_for == platform);
         Program {
             name,
-            blood: detect(bytes) == Some(platform),
+            blood: signs.is_some(),
             size: bytes.len() as u64,
+            by_text: signs.is_some_and(|(_, by_text)| by_text),
         }
     }
 }
@@ -215,7 +225,8 @@ pub fn kind(files: &[Download]) -> Option<Kind> {
     is(true).then(|| if is(false) { Kind::Partly } else { Kind::All })
 }
 
-/// The programs in `files` that are Blood's, or are not, by name: "a, b and c".
+/// The programs in `files` that are Blood's, or are not, by name: "a, b and c",
+/// or the first six and how many more.
 pub fn names(files: &[Download], blood: bool) -> String {
     let mut names: Vec<String> = Vec::new();
     for p in files.iter().flat_map(|f| &f.programs).filter(|p| p.blood == blood) {
@@ -224,6 +235,10 @@ pub fn names(files: &[Download], blood: bool) -> String {
         if !names.contains(&name) {
             names.push(name);
         }
+    }
+    if names.len() > 7 {
+        let more = names.split_off(6).len();
+        names.push(format!("{more} more"));
     }
     crate::wording::and_list(names.iter().map(String::as_str))
 }
@@ -235,6 +250,7 @@ pub fn example(kind: Kind) -> Vec<Download> {
         name: name.into(),
         blood,
         size: 0,
+        by_text: false,
     };
     let mut programs = vec![program("tool", true)];
     if kind == Kind::Partly {

@@ -356,30 +356,38 @@ fn read(app: &App, file: &Fetched) -> Result<blood::Download, Why> {
     }
     let [mut found] = found;
     if file.format.is_archive() {
-        found.programs.extend(others(&content, &placed).map_err(unknown)?);
+        let mut beside = Vec::new();
+        others(&content, &placed, &mut beside).map_err(unknown)?;
+        found.programs.extend(beside);
     }
     Ok(found)
 }
 
-/// The programs below `dir` that are neither `placed` on PATH nor Blood's.
+/// The most programs beside those on PATH that the index names of one file.
+const MOST_OTHERS: usize = 20;
+
+/// Adds the programs below `dir` that are neither `placed` on PATH nor Blood's,
+/// up to [`MOST_OTHERS`].
 /// shortcut: one larger than `MAX_PROGRAM` is not named, because that is
 /// nearly always data.
-fn others(dir: &Path, placed: &[PathBuf]) -> Result<Vec<Program>, String> {
+fn others(dir: &Path, placed: &[PathBuf], found: &mut Vec<Program>) -> Result<(), String> {
     let mut entries: Vec<_> = fs::read_dir(dir)
         .and_then(Iterator::collect)
         .map_err(|e| e.to_string())?;
     entries.sort_by_key(fs::DirEntry::path);
-    let mut found = Vec::new();
     for entry in entries {
+        if found.len() == MOST_OTHERS {
+            break;
+        }
         let (path, kind) = (entry.path(), entry.file_type().map_err(|e| e.to_string())?);
         if kind.is_dir() {
-            found.extend(others(&path, placed)?);
+            others(&path, placed, found)?;
         } else if kind.is_file() && !placed.contains(&path) && entry.metadata().is_ok_and(|m| m.len() <= MAX_PROGRAM) {
-            let name = entry.file_name().to_string_lossy().into_owned();
+            let name = clean(&entry.file_name().to_string_lossy(), 64);
             found.extend(program(name, &path)?.filter(|p| !p.blood));
         }
     }
-    Ok(found)
+    Ok(())
 }
 
 /// "tool-linux.tar.gz: tool (compiled by Blood)" for each file, for the log.
@@ -426,6 +434,20 @@ pub fn check(looked: &Result<Vec<String>, Why>, files: &[blood::Download]) -> Ch
             format!("{bloods}, but not {}.", plain(&blood::names(files, false))),
         ),
     };
+    let by_text: Vec<&str> = files
+        .iter()
+        .flat_map(|f| &f.programs)
+        .filter(|p| p.by_text)
+        .map(|p| p.name.as_str())
+        .collect();
+    if !by_text.is_empty() {
+        row.outcome = row.outcome.max(Outcome::Human);
+        row.detail.push_str(&format!(
+            " Only the text of Blood's runtime shows that of {}, not the section its compiler adds. A program that holds \
+             another Blood program, or looks for that text, has it too: check how the release is built.",
+            plain(&by_text.join(", "))
+        ));
+    }
     if !left_out.is_empty() {
         row.outcome = row.outcome.max(Outcome::Noted);
         row.detail
@@ -484,11 +506,12 @@ fn programs_of(file: &Path) -> Result<Vec<Program>, String> {
 fn program(name: String, path: &Path) -> Result<Option<Program>, String> {
     let bytes = read_program(path)?;
     // An ELF program can look like a library: only the name tells.
-    let library = name.contains(".so.") || name.ends_with(".so");
+    let library = name.contains(".so.") || name.ends_with(".so") || name.ends_with(".node");
     Ok((blood::is_program(&bytes) && !library).then(|| Program {
         name,
         blood: blood::detect(&bytes).is_some(),
         size: bytes.len() as u64,
+        by_text: false,
     }))
 }
 
@@ -738,15 +761,9 @@ mod tests {
         assert_eq!(check(&changed, &[]).outcome, Outcome::Human, "{changed:?}");
     }
 
-    #[test]
-    fn a_program_beside_it_that_is_not_bloods_is_named() {
+    /// An archive with these programs, each one of `tests/data/elf`.
+    fn tar_gz(files: &[(String, &str)]) -> Vec<u8> {
         let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
-        let files = [
-            ("tool", "blood"),
-            ("bin/helper", "other"),
-            ("bin/own", "blood"),
-            ("lib/c.so", "other"),
-        ];
         for (path, program) in files {
             let bytes = elf(program);
             let mut header = tar::Header::new_gnu();
@@ -754,14 +771,58 @@ mod tests {
             header.set_mode(0o755);
             tar.append_data(&mut header, path, &bytes[..]).unwrap();
         }
-        let archive = tar.into_inner().unwrap().finish().unwrap();
-        let mut app = resolved("v1", &archive).app;
+        tar.into_inner().unwrap().finish().unwrap()
+    }
+
+    /// What [`look`] says of `tool` from an archive.
+    fn packed(archive: &[u8]) -> App {
+        let mut app = resolved("v1", archive).app;
         app.manifest.binaries = vec!["tool".into()];
         app.meta.assets[0].name = "tool-x86_64-linux.tar.gz".into();
-        look_once(&mut app, &mut |_| Ok(archive.clone())).unwrap();
+        look_once(&mut app, &mut |_| Ok(archive.to_vec())).unwrap();
+        app
+    }
+
+    #[test]
+    fn a_program_beside_it_that_is_not_bloods_is_named() {
+        let files = [
+            ("tool", "blood"),
+            ("bin/helper", "other"),
+            ("bin/own", "blood"),
+            ("lib/c.so", "other"),
+            ("lib/addon.node", "other"),
+        ];
+        let app = packed(&tar_gz(&files.map(|(path, program)| (path.into(), program))));
         assert_eq!(app.blood(), Some(blood::Kind::Partly));
         assert_eq!(blood::names(&app.meta.blood, true), "tool");
         assert_eq!(blood::names(&app.meta.blood, false), "helper");
+    }
+
+    #[test]
+    fn an_archive_full_of_programs_does_not_fill_the_index() {
+        let mut files = vec![("tool".to_string(), "blood")];
+        files.extend((10..40).map(|n| (format!("bin/{n}{}", "x".repeat(80)), "other")));
+        let app = packed(&tar_gz(&files));
+        let programs = &app.meta.blood[0].programs;
+        assert_eq!(programs.len(), 1 + MOST_OTHERS);
+        assert!(programs.iter().all(|p| p.name.chars().count() <= 64));
+        assert!(blood::names(&app.meta.blood, false).ends_with(" and 14 more"));
+    }
+
+    #[test]
+    fn a_maintainer_looks_at_a_program_that_only_has_the_text() {
+        let mut program = elf("other");
+        program.extend(b"blood trap: %s in %.*s");
+        let mut app = resolved("v1", &program).app;
+        let looked = look_once(&mut app, &mut |_| Ok(program.clone()));
+        assert_eq!(app.blood(), Some(blood::Kind::All));
+        let row = check(&looked, &app.meta.blood);
+        assert_eq!(row.outcome, Outcome::Human);
+        assert!(
+            row.detail.contains("Only the text of Blood's runtime"),
+            "{}",
+            row.detail
+        );
     }
 
     /// `blood`, marked as a program for ARM64.

@@ -225,6 +225,7 @@ mod tests {
                     name: "tool".into(),
                     blood: true,
                     size: 1_163_344,
+                    by_text: false,
                 }],
             }];
             let mut gh = Fake {

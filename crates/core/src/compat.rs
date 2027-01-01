@@ -346,6 +346,7 @@ mod tests {
             name: name.into(),
             blood,
             size: 0,
+            by_text: false,
         }
     }
 
