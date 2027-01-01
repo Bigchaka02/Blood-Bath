@@ -138,6 +138,284 @@ commands = ["chatterino"]
 apps = ["Chatterino", "chatterino"]
 
 [[incumbent]]
+id = "ffmpeg"
+name = "FFmpeg"
+commands = ["ffmpeg"]
+
+[[incumbent]]
+id = "posthog"
+name = "PostHog"
+
+[[incumbent]]
+id = "wkhtmltopdf"
+name = "wkhtmltopdf"
+commands = ["wkhtmltopdf"]
+
+[[incumbent]]
+id = "weasyprint"
+name = "WeasyPrint"
+commands = ["weasyprint"]
+
+[[incumbent]]
+id = "libreoffice"
+name = "LibreOffice"
+commands = ["libreoffice", "soffice"]
+apps = ["LibreOffice"]
+
+[[incumbent]]
+id = "rofi"
+name = "Rofi"
+commands = ["rofi"]
+
+[[incumbent]]
+id = "whisper-cpp"
+name = "whisper.cpp"
+commands = ["whisper-cli"]
+
+[[incumbent]]
+id = "semrush"
+name = "Semrush"
+
+[[incumbent]]
+id = "ahrefs"
+name = "Ahrefs"
+
+[[incumbent]]
+id = "tla-plus-tools"
+name = "TLA+ tools"
+aliases = ["TLA+", "TLC", "tla2tools"]
+apps = ["TLA+ Toolbox"]
+
+[[incumbent]]
+id = "pusher"
+name = "Pusher"
+aliases = ["Laravel Reverb", "Soketi"]
+
+[[incumbent]]
+id = "qpdf"
+name = "qpdf"
+commands = ["qpdf"]
+
+[[incumbent]]
+id = "poppler"
+name = "Poppler"
+aliases = ["pdftotext", "pdfunite", "pdfseparate"]
+commands = ["pdftotext", "pdfunite", "pdfseparate"]
+
+[[incumbent]]
+id = "uptime-kuma"
+name = "Uptime Kuma"
+
+[[incumbent]]
+id = "grafana-loki"
+name = "Grafana Loki"
+aliases = ["Loki"]
+commands = ["logcli"]
+
+[[incumbent]]
+id = "prometheus"
+name = "Prometheus"
+commands = ["prometheus"]
+
+[[incumbent]]
+id = "lsd"
+name = "lsd"
+commands = ["lsd"]
+
+[[incumbent]]
+id = "alacritty"
+name = "Alacritty"
+commands = ["alacritty"]
+apps = ["Alacritty"]
+
+[[incumbent]]
+id = "ghostty"
+name = "Ghostty"
+commands = ["ghostty"]
+apps = ["Ghostty"]
+
+[[incumbent]]
+id = "docusaurus"
+name = "Docusaurus"
+
+[[incumbent]]
+id = "pyradio"
+name = "PyRadio"
+commands = ["pyradio"]
+
+[[incumbent]]
+id = "mpv"
+name = "mpv"
+commands = ["mpv"]
+apps = ["mpv", "mpv Media Player"]
+
+[[incumbent]]
+id = "osu"
+name = "osu!"
+commands = ["osu-lazer"]
+apps = ["osu!"]
+
+[[incumbent]]
+id = "yt-dlp"
+name = "yt-dlp"
+aliases = ["youtube-dl"]
+commands = ["yt-dlp", "youtube-dl"]
+
+[[incumbent]]
+id = "jest"
+name = "Jest"
+commands = ["jest"]
+
+[[incumbent]]
+id = "vitest"
+name = "Vitest"
+commands = ["vitest"]
+
+[[incumbent]]
+id = "rtorrent"
+name = "rTorrent"
+commands = ["rtorrent"]
+
+[[incumbent]]
+id = "pandoc"
+name = "Pandoc"
+commands = ["pandoc"]
+
+[[incumbent]]
+id = "ffuf"
+name = "ffuf"
+aliases = ["wfuzz"]
+commands = ["ffuf", "wfuzz"]
+
+[[incumbent]]
+id = "rsync"
+name = "rsync"
+commands = ["rsync"]
+
+[[incumbent]]
+id = "zoxide"
+name = "zoxide"
+commands = ["zoxide"]
+
+[[incumbent]]
+id = "apkanalyzer"
+name = "apkanalyzer"
+commands = ["apkanalyzer"]
+
+[[incumbent]]
+id = "colima"
+name = "Colima"
+aliases = ["Lima"]
+commands = ["colima"]
+
+[[incumbent]]
+id = "npm"
+name = "npm"
+commands = ["npm"]
+
+[[incumbent]]
+id = "pnpm"
+name = "pnpm"
+commands = ["pnpm"]
+
+[[incumbent]]
+id = "uv"
+name = "uv"
+commands = ["uv"]
+
+[[incumbent]]
+id = "mermaid-cli"
+name = "mermaid-cli"
+aliases = ["mmdc"]
+commands = ["mmdc"]
+
+[[incumbent]]
+id = "imagemagick"
+name = "ImageMagick"
+commands = ["magick", "convert", "mogrify"]
+
+[[incumbent]]
+id = "k6"
+name = "k6"
+commands = ["k6"]
+
+[[incumbent]]
+id = "evince"
+name = "Evince"
+aliases = ["Papers"]
+commands = ["evince"]
+apps = ["Document Viewer"]
+
+[[incumbent]]
+id = "okular"
+name = "Okular"
+commands = ["okular"]
+apps = ["Okular"]
+
+[[incumbent]]
+id = "sentry"
+name = "Sentry"
+
+[[incumbent]]
+id = "checkov"
+name = "Checkov"
+aliases = ["tfsec"]
+commands = ["checkov", "tfsec"]
+
+[[incumbent]]
+id = "dolphin"
+name = "Dolphin"
+commands = ["dolphin"]
+apps = ["Dolphin"]
+
+[[incumbent]]
+id = "foliate"
+name = "Foliate"
+commands = ["foliate"]
+apps = ["Foliate"]
+
+[[incumbent]]
+id = "musescore"
+name = "MuseScore"
+commands = ["mscore", "musescore"]
+apps = ["MuseScore 4", "MuseScore Studio"]
+
+[[incumbent]]
+id = "photorec"
+name = "PhotoRec"
+commands = ["photorec"]
+
+[[incumbent]]
+id = "testdisk"
+name = "TestDisk"
+commands = ["testdisk"]
+
+[[incumbent]]
+id = "searxng"
+name = "SearXNG"
+aliases = ["Searx"]
+
+[[incumbent]]
+id = "bat"
+name = "bat"
+commands = ["bat", "batcat"]
+
+[[incumbent]]
+id = "hyperfine"
+name = "hyperfine"
+commands = ["hyperfine"]
+
+[[incumbent]]
+id = "wc"
+name = "wc"
+commands = ["wc"]
+
+[[incumbent]]
+id = "sd"
+name = "sd"
+commands = ["sd"]
+
+[[incumbent]]
 id = "vscode"
 name = "VS Code"
 maker = "Microsoft"

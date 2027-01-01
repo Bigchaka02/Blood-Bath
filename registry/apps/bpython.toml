@@ -1,0 +1,9 @@
+name = "bpython"
+repository = "https://github.com/jgarzik/bpython"
+description = "Runs Python 3.12 programs and bytecode on several cores at once, without a global lock."
+category = "development"
+alternatives_to = [
+  { name = "Python", relation = "partial", notes = "Python 3.12 only. Packages with C extensions do not load, so keep Python.", checked = "2027-01-01" },
+]
+binaries = ["bpython"]
+keywords = ["python", "interpreter", "free-threaded", "repl"]

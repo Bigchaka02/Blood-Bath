@@ -1,0 +1,10 @@
+name = "blood-search"
+repository = "https://github.com/lkukec22/blood-search"
+description = "Searches the web from the terminal without an account or key. Also a server and a tool for AI agents. Needs curl."
+category = "terminal"
+alternatives_to = [
+  { name = "SearXNG", relation = "partial", notes = "Asks fewer sources, and is made for developers and agents.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/lkukec22/blood-search/HEAD/assets/icon.png"
+binaries = ["blood-search"]
+keywords = ["web search", "mcp", "api", "documentation search"]

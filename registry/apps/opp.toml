@@ -1,5 +1,5 @@
 name = "O++"
-repository = "https://github.com/lutvzn/oplusplus"
+repository = "https://github.com/oplusplus/oplusplus"
 description = "Runs Lua 5.5 scripts with a JIT compiler, and can be embedded in other programs."
 category = "development"
 alternatives_to = [

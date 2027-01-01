@@ -1,0 +1,10 @@
+name = "pdfblood"
+repository = "https://github.com/ohernandezdev/pdfblood"
+description = "Reads, edits and makes PDFs: tables, Markdown, merge, split, forms, passwords and HTML to PDF."
+category = "productivity"
+alternatives_to = [
+  { name = "Poppler", relation = "partial", notes = "Has its own commands. Some scripts, such as Khmer and Burmese, are not shaped yet.", checked = "2027-01-01" },
+  { name = "qpdf", relation = "partial", notes = "Has its own commands.", checked = "2027-01-01" },
+]
+binaries = ["pdfblood"]
+keywords = ["pdf", "merge", "split", "forms", "tables", "markdown"]

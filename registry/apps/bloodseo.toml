@@ -1,0 +1,10 @@
+name = "Blood SEO"
+repository = "https://github.com/ogentoai/bloodseo"
+description = "SEO tool on your own server: keywords, rankings, backlinks, competitors and site audits. Data comes from a paid service, by the request."
+category = "server"
+alternatives_to = [
+  { name = "Semrush", relation = "partial", notes = "Needs a paid data account, which its makers have not tested it with yet. No team accounts.", checked = "2027-01-01" },
+  { name = "Ahrefs", relation = "partial", notes = "Needs a paid data account, which its makers have not tested it with yet. No team accounts.", checked = "2027-01-01" },
+]
+binaries = ["bloodseo"]
+keywords = ["seo", "keywords", "backlinks", "site audit", "self-hosted"]

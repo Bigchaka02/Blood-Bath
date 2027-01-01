@@ -1,0 +1,18 @@
+name = "Bloodgres"
+repository = "https://github.com/bloodgres/bloodgres"
+description = "PostgreSQL-like database in one program, with vector search. Speaks PostgreSQL's protocol, so its drivers work."
+category = "data"
+alternatives_to = [
+  { name = "PostgreSQL", relation = "partial", notes = "A new engine with PostgreSQL's dialect: no C extensions, and some features are missing.", checked = "2027-01-01" },
+]
+binaries = ["bloodgres"]
+keywords = ["sql", "database", "embedded", "pgvector"]
+package = "blood/pkg/bloodgres/package.blood"
+
+[install.linux]
+type = "github-release"
+asset_pattern = "bloodgres-cli-*-linux-gnu-*.tar.gz"
+
+[install.macos]
+type = "github-release"
+asset_pattern = "bloodgres-cli-aarch64-apple-darwin-*.tar.gz"

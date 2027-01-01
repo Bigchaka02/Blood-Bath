@@ -1,0 +1,9 @@
+name = "bloodcrawler"
+repository = "https://github.com/DreamwareDevelopment/bloodcrawler"
+description = "Crawls a website and reports broken links and SEO, speed and security problems. Also for AI agents."
+category = "development"
+alternatives_to = [
+  { name = "Screaming Frog", relation = "partial", notes = "Runs on the command line, without a window.", checked = "2027-01-01" },
+]
+binaries = ["bloodcrawler"]
+keywords = ["seo", "crawler", "site audit", "broken links", "mcp"]

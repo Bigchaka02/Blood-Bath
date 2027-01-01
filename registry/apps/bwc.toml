@@ -1,0 +1,10 @@
+name = "bwc"
+repository = "https://github.com/anomalyco/blood"
+anomaly = "bwc"
+description = "Counts lines, words, characters and bytes, fast on large files."
+category = "terminal"
+alternatives_to = [
+  { name = "wc", relation = "partial", notes = "A few results differ from GNU wc. Its page lists them.", checked = "2027-01-01" },
+]
+binaries = ["bwc"]
+keywords = ["count lines", "words", "characters"]

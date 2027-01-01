@@ -1,0 +1,10 @@
+name = "Vampire Tap"
+repository = "https://github.com/Steven-N/vampire-tap"
+description = "Records network traffic and shows what is in it. A rewrite of Wireshark 5.0.1 with a new window."
+category = "system"
+alternatives_to = [
+  { name = "Wireshark", relation = "partial", notes = "A few captures decode differently, and remote capture is missing.", checked = "2027-01-01" },
+]
+binaries = ["vamptap"]
+gui = true
+keywords = ["network analyzer", "packet capture", "protocols", "tshark"]

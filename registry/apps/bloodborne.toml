@@ -1,6 +1,6 @@
 name = "bloodborne"
 repository = "https://github.com/sxnzs/bloodborne"
-description = "A coding agent for the terminal, ported from Pi 1.9.1. Reads your Pi profile and sessions. Needs glibc 2.39."
+description = "A coding agent for the terminal, ported from Pi 1.9.1. Reads your Pi profile and sessions. Needs glibc 2.36."
 category = "development"
 alternatives_to = [
   { name = "Pi", relation = "partial", notes = "A port of Pi 1.9.1, so later features of Pi may be missing.", checked = "2026-12-26" },

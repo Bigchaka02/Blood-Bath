@@ -1,0 +1,9 @@
+name = "tfscan"
+repository = "https://github.com/shramanb113/tfscan-blood"
+description = "Checks AWS Terraform files for security mistakes with part of checkov's checks."
+category = "development"
+alternatives_to = [
+  { name = "Checkov", relation = "partial", notes = "Only AWS, without the checks that compare resources. Run it beside Checkov.", checked = "2027-01-01" },
+]
+binaries = ["tfscan"]
+keywords = ["terraform", "aws", "security", "scanner"]

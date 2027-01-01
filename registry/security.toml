@@ -28,3 +28,9 @@
 # owner_id = 987654
 # version = "v1.5.0"
 # sha256 = ["<64 hex digits of the file>"]
+
+# lutvzn/oplusplus moved to the organisation oplusplus. GitHub's id for the
+# repository stayed the same, and its README names both.
+[[accept]]
+app = "opp"
+owner_id = 375838589

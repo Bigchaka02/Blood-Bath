@@ -1,0 +1,12 @@
+name = "bloodpdf"
+repository = "https://github.com/ilyasakin/bloodpdf"
+description = "Turns HTML and CSS into PDF without a browser. Makes PDF/A, PDF/UA and electronic invoices."
+category = "development"
+alternatives_to = [
+  { name = "wkhtmltopdf", relation = "partial", notes = "Has its own options.", checked = "2027-01-01" },
+  { name = "WeasyPrint", relation = "partial", notes = "Has its own options, and no Python to import.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/ilyasakin/bloodpdf/HEAD/web/assets/icon.png"
+binaries = ["bloodpdf"]
+keywords = ["html to pdf", "invoice", "pdf/a"]
+package = "cli/package.blood"

@@ -1,0 +1,11 @@
+name = "Bloodbeat"
+repository = "https://github.com/blazee5/bloodbeat"
+description = "Rhythm game with four modes, mods, skins and replays. Plays osu! maps. A fan project."
+category = "games"
+alternatives_to = [
+  { name = "osu!", relation = "partial", notes = "Does not submit scores.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/blazee5/bloodbeat/HEAD/host/pc/icon.png"
+binaries = ["bloodbeat"]
+gui = true
+keywords = ["rhythm game", "osu", "music", "taiko", "mania"]

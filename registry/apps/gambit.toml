@@ -1,0 +1,18 @@
+name = "Gambit"
+repository = "https://github.com/gambit-agent/Gambit"
+description = "Coding agent for the terminal. Works with many AI services or local models, and can undo changes to your files."
+category = "development"
+alternatives_to = [
+  { name = "Claude Code", relation = "partial", notes = "You bring your own key or model. Its plugins are written in Lua.", checked = "2027-01-01" },
+]
+binaries = ["gambit"]
+keywords = ["ai agent", "coding agent", "ollama", "openrouter"]
+package = "blood/app/package.blood"
+
+[install.linux]
+type = "github-release"
+asset_pattern = "gambit-linux-*64"
+
+[install.macos]
+type = "github-release"
+asset_pattern = "gambit-darwin-arm64"

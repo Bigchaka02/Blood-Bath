@@ -587,7 +587,7 @@ a.state:hover { color: inherit; text-decoration: underline; }
 @media (max-width: 560px) { .sources .key div { grid-template-columns: 1fr; gap: 2px; } }
 .qa { border: 1px solid var(--edge); border-radius: 18px; background: var(--card); padding: 4px 22px; }
 .qa h2 { margin: 0; padding-top: 18px; font-size: 17px; letter-spacing: -0.01em; }
-.qa p { margin: 6px 0 0; padding-bottom: 18px; border-bottom: 1px solid var(--soft-line); line-height: 1.65; color: var(--body); }
+.qa p { overflow-wrap: anywhere; margin: 6px 0 0; padding-bottom: 18px; border-bottom: 1px solid var(--soft-line); line-height: 1.65; color: var(--body); }
 .qa p:last-child { border-bottom: 0; }
 .side { position: sticky; top: 24px; display: grid; gap: 14px; }
 .panel { padding: 18px 20px; border: 1px solid var(--edge); border-radius: 18px; background: var(--card); }

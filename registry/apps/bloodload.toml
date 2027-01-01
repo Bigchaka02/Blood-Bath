@@ -1,0 +1,11 @@
+name = "bloodload"
+repository = "https://github.com/jangkau-solusi-digital/bloodload"
+description = "Sends many requests to a web service and shows how fast it answers. Can fail a build when it gets slower."
+category = "development"
+alternatives_to = [
+  { name = "hey", relation = "partial", notes = "Has its own options. The first version.", checked = "2027-01-01" },
+  { name = "k6", relation = "partial", notes = "Runs no scripts.", checked = "2027-01-01" },
+]
+binaries = ["bloodload"]
+keywords = ["load testing", "http", "benchmark", "ci"]
+package = "apps/bloodload/package.blood"

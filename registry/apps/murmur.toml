@@ -1,9 +1,9 @@
 name = "Murmur"
 repository = "https://github.com/mattmartinez/Murmur"
-description = "Types what you say while you hold a key. Speech recognition runs on your computer. Needs Wayland and PipeWire."
+description = "Types what you say while you hold a key. Speech recognition runs on your computer. Needs PipeWire and a processor with AVX2."
 category = "productivity"
 alternatives_to = [
-  { name = "Wispr Flow", relation = "partial", notes = "Only on Linux with Wayland, and tested on Hyprland only.", checked = "2026-12-26" },
+  { name = "Wispr Flow", relation = "partial", notes = "Only on Linux. How it types and which keys it uses depend on your desktop.", checked = "2027-01-01" },
 ]
 binaries = ["murmur"]
 keywords = ["dictation", "speech to text", "voice typing", "hyprland"]

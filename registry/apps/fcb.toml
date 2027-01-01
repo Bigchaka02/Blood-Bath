@@ -1,0 +1,9 @@
+name = "Firecrawl Blood"
+repository = "https://github.com/firecrawl/firecrawl-blood"
+description = "Turns web pages into Markdown: scrape, crawl, map, an API server and tools for AI agents. Web search and blocked pages use Firecrawl Cloud, which can be turned off."
+category = "development"
+alternatives_to = [
+  { name = "Firecrawl", relation = "partial", notes = "A personal experiment, not an official release. Search and pages that block local fetches go through its cloud.", checked = "2027-01-01" },
+]
+binaries = ["fcb"]
+keywords = ["web scraping", "crawler", "markdown", "mcp"]

@@ -1,0 +1,9 @@
+name = "brsync"
+repository = "https://github.com/isturiz/brsync"
+description = "Copies files between computers and sends only what changed. Works with a normal rsync on the other end."
+category = "terminal"
+alternatives_to = [
+  { name = "rsync", relation = "partial", notes = "Lacks some options and says so. New, so do not use it on data you cannot lose.", checked = "2027-01-01" },
+]
+binaries = ["brsync"]
+keywords = ["file transfer", "backup", "sync", "ssh"]

@@ -1,0 +1,13 @@
+name = "Hemopty"
+repository = "https://github.com/nathbns/hemopty"
+description = "Terminal with tabs, splits and a drop-down window, set up in a text file. Needs glibc 2.34 and a Vulkan driver."
+category = "terminal"
+alternatives_to = [
+  { name = "Alacritty", relation = "partial", notes = "Has its own settings file.", checked = "2027-01-01" },
+  { name = "kitty", relation = "partial", notes = "Has its own settings file.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/nathbns/hemopty/HEAD/brand/icon.png"
+binaries = ["hemopty"]
+gui = true
+keywords = ["terminal emulator", "tabs", "splits", "gpu"]
+package = "app/package.blood"

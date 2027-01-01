@@ -1,0 +1,12 @@
+name = "Devour"
+repository = "https://github.com/fahmiirsyadk/devour"
+description = "Collects logs, traces and metrics on one machine, and checks that your services are up. Takes OpenTelemetry, Prometheus and Loki data."
+category = "server"
+alternatives_to = [
+  { name = "Uptime Kuma", relation = "partial", notes = "Made for one machine.", checked = "2027-01-01" },
+  { name = "Grafana Loki", relation = "partial", notes = "Has no LogQL, clusters or TLS of its own.", checked = "2027-01-01" },
+  { name = "Prometheus", relation = "partial", notes = "Has no PromQL, clusters or TLS of its own.", checked = "2027-01-01" },
+]
+binaries = ["devour"]
+keywords = ["observability", "opentelemetry", "logs", "traces", "metrics", "uptime"]
+package = "blood/devour/package.blood"

@@ -1,0 +1,10 @@
+name = "Vial"
+repository = "https://github.com/mattmartinez/Vial"
+description = "Runs Docker in small Linux virtual machines, with a panel in the top bar. Linux needs QEMU, KVM and glibc 2.36."
+category = "development"
+alternatives_to = [
+  { name = "Docker Desktop", relation = "partial", notes = "Needs Docker's command line program installed.", checked = "2027-01-01" },
+  { name = "Colima", relation = "partial", notes = "Runs Docker only.", checked = "2027-01-01" },
+]
+binaries = ["vial"]
+keywords = ["docker", "containers", "virtual machine"]

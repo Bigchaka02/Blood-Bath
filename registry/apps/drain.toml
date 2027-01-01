@@ -1,0 +1,7 @@
+name = "Drain"
+repository = "https://github.com/DevModee/Drain"
+description = "Finds the build files and packages your projects left on your drives and removes those you pick. The Linux and Mac versions are experimental; Linux needs glibc 2.38."
+category = "system"
+binaries = ["drain"]
+gui = true
+keywords = ["disk space", "node_modules", "build cache", "cleaner"]

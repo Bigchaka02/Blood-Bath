@@ -1,0 +1,12 @@
+name = "Bled"
+repository = "https://github.com/Tech-Matt/bled"
+description = "Text editor in a window, with Vim keys if you want them. New, so keep your work in Git."
+category = "development"
+alternatives_to = [
+  { name = "Vim", relation = "partial", notes = "Has Vim keys, but its own settings.", checked = "2027-01-01" },
+  { name = "Visual Studio Code", relation = "partial", notes = "A plain editor, made for speed.", checked = "2027-01-01" },
+]
+binaries = ["bled"]
+gui = true
+keywords = ["code editor", "text editor", "vim keys"]
+package = "bled/package.blood"

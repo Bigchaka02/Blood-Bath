@@ -1,0 +1,10 @@
+name = "bbench"
+repository = "https://github.com/anomalyco/blood"
+anomaly = "bbench"
+description = "Times commands against each other, checks that their output is the same, and says how sure the result is."
+category = "development"
+alternatives_to = [
+  { name = "hyperfine", relation = "partial", notes = "Has its own options and reports.", checked = "2027-01-01" },
+]
+binaries = ["bbench"]
+keywords = ["benchmark", "timing", "performance"]

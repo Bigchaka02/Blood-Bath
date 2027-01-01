@@ -1,0 +1,10 @@
+name = "Bloodsaw"
+repository = "https://github.com/advany/bloodsaw"
+description = "Keeps and searches the logs of your servers. Takes them from the Datadog Agent, Filebeat or Fluent Bit. Version 0.1.0."
+category = "server"
+alternatives_to = [
+  { name = "Elasticsearch", relation = "partial", notes = "Logs only, and does not grow over several machines.", checked = "2027-01-01" },
+  { name = "Grafana Loki", relation = "partial", notes = "Does not grow over several machines.", checked = "2027-01-01" },
+]
+binaries = ["bloodsaw"]
+keywords = ["logs", "search", "alerts", "self-hosted"]

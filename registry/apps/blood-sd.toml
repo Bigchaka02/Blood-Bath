@@ -1,0 +1,11 @@
+name = "blood-sd"
+repository = "https://github.com/anomalyco/blood"
+anomaly = "blood-sd"
+description = "Finds and replaces text in files, with a preview."
+category = "terminal"
+alternatives_to = [
+  { name = "sd", relation = "partial", notes = "Has its own regular expressions, which can differ in rare cases.", checked = "2027-01-01" },
+  { name = "sed", relation = "partial", notes = "Only finds and replaces.", checked = "2027-01-01" },
+]
+binaries = ["blood-sd"]
+keywords = ["find and replace", "regex", "text"]

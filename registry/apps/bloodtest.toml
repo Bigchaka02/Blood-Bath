@@ -1,0 +1,10 @@
+name = "Bloodtest"
+repository = "https://github.com/Thimorrow/bloodtest"
+description = "Runs JavaScript and TypeScript tests, and only those a change affects. Needs Node.js 22.15 or later. Experimental."
+category = "development"
+alternatives_to = [
+  { name = "Jest", relation = "partial", notes = "Projects with their own framework setup still need their own runner.", checked = "2027-01-01" },
+  { name = "Vitest", relation = "partial", notes = "Projects with their own framework setup still need their own runner.", checked = "2027-01-01" },
+]
+binaries = ["bloodtest", "bloodjs", "bloodrun", "bloodpack"]
+keywords = ["javascript", "typescript", "test runner", "watch"]

@@ -1,0 +1,9 @@
+name = "Kooler"
+repository = "https://github.com/kool-dev/kooler"
+description = "S3-compatible storage for your own servers, with a web console. Not ready for production: keep separate backups."
+category = "server"
+alternatives_to = [
+  { name = "MinIO", relation = "partial", notes = "Before production, and parts of S3 are missing. See its compatibility list.", checked = "2027-01-01" },
+]
+binaries = ["kooler"]
+keywords = ["s3", "object storage", "bucket", "self-hosted"]

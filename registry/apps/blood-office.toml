@@ -1,0 +1,12 @@
+name = "Blood Office"
+repository = "https://github.com/saboorsarem/Blood-Office"
+description = "Office suite with a word processor, spreadsheet and slides. Reads and writes DOCX, XLSX and PPTX."
+category = "productivity"
+alternatives_to = [
+  { name = "LibreOffice", relation = "partial", notes = "Floating images, headers, footnotes and tracked changes in Word files get lost. No Base, Draw or Math.", checked = "2027-01-01" },
+  { name = "Microsoft Word", relation = "partial", notes = "Floating images, headers, footnotes and tracked changes get lost. Keep the original.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/saboorsarem/Blood-Office/HEAD/assets/icon/blood-office.png"
+binaries = ["blood-office"]
+gui = true
+keywords = ["docx", "xlsx", "pptx", "spreadsheet", "slides", "word processor"]

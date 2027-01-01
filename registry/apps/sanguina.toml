@@ -1,0 +1,13 @@
+name = "Sanguina"
+repository = "https://github.com/rafadc/sanguina"
+description = "PDF reader with a light and a dark window, search and two-page view."
+category = "productivity"
+alternatives_to = [
+  { name = "Evince", relation = "partial", notes = "Does not print, edit, fill in forms or check signatures.", checked = "2027-01-01" },
+  { name = "Okular", relation = "partial", notes = "Does not print, edit, fill in forms or check signatures.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/rafadc/sanguina/HEAD/reader/icon.png"
+binaries = ["sanguina"]
+gui = true
+keywords = ["pdf", "viewer", "document"]
+package = "reader/package.blood"

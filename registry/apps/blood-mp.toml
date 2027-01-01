@@ -1,0 +1,11 @@
+name = "Blood Media Player"
+repository = "https://github.com/abeb021/blood-mp"
+description = "Video player on mpv's engine, with a playlist, study mode and themes. Needs libmpv 0.37 or later."
+category = "productivity"
+alternatives_to = [
+  { name = "mpv", relation = "partial", notes = "Uses mpv's library, which must be installed. Some of mpv's keys do other things.", checked = "2027-01-01" },
+  { name = "VLC", relation = "partial", notes = "Needs libmpv installed.", checked = "2027-01-01" },
+]
+binaries = ["blood-mp"]
+gui = true
+keywords = ["video", "subtitles", "playlist", "media player"]

@@ -1,0 +1,11 @@
+name = "Portiko"
+repository = "https://github.com/artes-dev/portiko"
+description = "File manager for KDE Plasma and other Linux desktops, fast in folders with many files. Needs Qt."
+category = "system"
+alternatives_to = [
+  { name = "Dolphin", relation = "partial", notes = "Has its own extensions. Needs Qt 6.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/artes-dev/portiko/HEAD/assets/portiko/portiko-1024.png"
+binaries = ["bloodfile"]
+gui = true
+keywords = ["file manager", "kde", "folders", "batch rename"]

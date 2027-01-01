@@ -1,0 +1,9 @@
+name = "BloodDB"
+repository = "https://github.com/0xkernveil/BloodDB"
+description = "Database in one file that keeps every version, with branches, diffs, merges and vector search."
+category = "data"
+alternatives_to = [
+  { name = "SQLite", relation = "partial", notes = "Has no full SQL. Its makers say to pick SQLite for that.", checked = "2027-01-01" },
+]
+binaries = ["blooddb"]
+keywords = ["embedded database", "version control", "vector search", "branches"]

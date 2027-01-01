@@ -1,0 +1,9 @@
+name = "bleak"
+repository = "https://github.com/ricardo-devis-agullo/bleak"
+description = "Finds passwords, keys and tokens in files and Git history, with gitleaks' rules and reports."
+category = "development"
+alternatives_to = [
+  { name = "gitleaks", relation = "partial", notes = "Does not look inside archives, and has no template reports.", checked = "2027-01-01" },
+]
+binaries = ["bleak"]
+keywords = ["secrets", "security", "scanner", "git history"]

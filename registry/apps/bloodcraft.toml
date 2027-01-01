@@ -1,0 +1,16 @@
+name = "Bloodcraft"
+repository = "https://github.com/nearbycoder/bloodcraft"
+description = "A world of blocks to dig, build and fight in, alone or with friends. Plugins load while you play."
+category = "games"
+alternatives_to = [
+  { name = "Minecraft", relation = "partial", notes = "A game of its own, with its own world. Takes texture packs made for the Java edition.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/nearbycoder/bloodcraft/HEAD/site/icon-512.png"
+binaries = ["bloodcraft", "bcraft"]
+gui = true
+keywords = ["sandbox", "voxel", "survival", "multiplayer"]
+package = "game/package.blood"
+
+[install.linux]
+type = "github-release"
+asset_pattern = "Bloodcraft-linux-*.tar.gz"

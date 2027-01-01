@@ -1,0 +1,9 @@
+name = "bfff"
+repository = "https://github.com/ManzoliW/bfff"
+description = "Finds files by a rough name, and text in files, even with typing errors."
+category = "terminal"
+alternatives_to = [
+  { name = "fzf", relation = "partial", notes = "Made for files and their text, not for picking from any list.", checked = "2027-01-01" },
+]
+binaries = ["bfff"]
+keywords = ["fuzzy finder", "file search", "grep"]

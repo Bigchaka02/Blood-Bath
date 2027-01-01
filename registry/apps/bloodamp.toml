@@ -1,0 +1,11 @@
+name = "Bloodamp"
+repository = "https://github.com/sithtoast/bloodamp"
+description = "Plays music in the terminal, and music and films in a window, with decoders of its own. Also radio and web streams."
+category = "productivity"
+alternatives_to = [
+  { name = "VLC", relation = "partial", notes = "Has limits with subtitles, streams and some kinds of H.264, which its page lists.", checked = "2027-01-01" },
+  { name = "mpv", relation = "partial", notes = "Has limits with subtitles, streams and some kinds of H.264, which its page lists.", checked = "2027-01-01" },
+]
+binaries = ["bloodamp"]
+gui = true
+keywords = ["music", "video", "radio", "media player"]

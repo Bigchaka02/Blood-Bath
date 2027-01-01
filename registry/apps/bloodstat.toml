@@ -1,0 +1,9 @@
+name = "Bloodstat"
+repository = "https://github.com/ogentoai/bloodstat"
+description = "Web and product analytics on your own server: events, session replays, heatmaps, funnels, flags and surveys. Works with PostHog's SDK."
+category = "server"
+alternatives_to = [
+  { name = "PostHog", relation = "partial", notes = "Has no logs, alerts, workflows or data warehouse, and only one project.", checked = "2027-01-01" },
+]
+binaries = ["bloodstat"]
+keywords = ["analytics", "heatmap", "feature flags", "session replay", "self-hosted"]

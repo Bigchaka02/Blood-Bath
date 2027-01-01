@@ -1,0 +1,9 @@
+name = "gitseeker"
+repository = "https://github.com/apitamr/gitseeker"
+description = "Git in the terminal with Vim keys: side by side diffs, staging by line, conflicts and undo."
+category = "terminal"
+alternatives_to = [
+  { name = "lazygit", relation = "partial", notes = "Has its own keys and settings.", checked = "2027-01-01" },
+]
+binaries = ["gitseeker"]
+keywords = ["git", "diff", "staging", "tui", "neovim"]
