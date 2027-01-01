@@ -8,8 +8,9 @@
   // Without this flag a browser that opens an address of the API itself gets
   // the 404 page: for page visits Cloudflare would not ask the Worker.
   "compatibility_flags": ["assets_navigation_has_no_effect"],
-  // CI builds first and sets BLOODBATH_PREBUILT, so the deploy step (which
-  // holds the token) runs no build scripts.
+  // CI builds in another job and sets BLOODBATH_PREBUILT, so the deploy job
+  // (which holds the token) runs no build scripts. That job reads this file
+  // from the commit, not from what the build made.
   "build": {
     "command": "[ -n \"$BLOODBATH_PREBUILT\" ] || (cargo install -q worker-build@0.9.0 && worker-build --release)"
   },

@@ -26,7 +26,9 @@ concurrency:
   group: site-${{ (vars.BLOODBATH_LIVE == 'true' && vars.BLOODBATH_SITE == 'true' || github.event_name == 'workflow_dispatch') && 'publish' || github.run_id }}
 
 # The build runs other people's code: build scripts and crates. So the deploy is
-# a job of its own, the only one that sees the token, and builds nothing.
+# a job of its own, the only one that sees the token. It builds nothing, and
+# takes the Worker's settings (the routes, and a command that would run beside
+# the token) from the commit, never from what the build made.
 jobs:
   build:
     if: >-
@@ -92,16 +94,16 @@ jobs:
           path: |
             _site
             worker/build
-            worker/wrangler.jsonc
           if-no-files-found: error
-          retention-days: 7
+          # Running an old deploy job again must not put an old site online.
+          retention-days: 1
 
   deploy:
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # It reads nothing of the repository: the artifact has all it needs.
-    permissions: {}
+    permissions:
+      contents: read
     steps:
       - name: Is there a token?
         id: token
@@ -112,10 +114,22 @@ jobs:
           if [ "$HAS_TOKEN" != true ]; then
             echo "::warning::The website was built but not put online: the secret CLOUDFLARE_API_TOKEN is not set."
           fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.token.outputs.set == 'true'
+        with:
+          persist-credentials: false
+          sparse-checkout: worker/wrangler.jsonc
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: steps.token.outputs.set == 'true'
         with:
           name: website
+          path: built
+      - name: Take the pages and the program, and nothing else
+        if: steps.token.outputs.set == 'true'
+        run: |
+          mv built/_site _site
+          mv built/worker/build worker/build
       # BLOODBATH_PREBUILT skips the build command in wrangler.jsonc.
       - name: Deploy
         if: steps.token.outputs.set == 'true'

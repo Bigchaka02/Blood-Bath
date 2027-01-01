@@ -94,6 +94,23 @@ fn every_job_that_checks_out_may_read_the_repository() {
     assert!(seen > 5, "{seen}");
 }
 
+/// The build runs other people's code, so what it hands over must not hold the
+/// Worker's settings: those can name a command to run, and other routes.
+#[test]
+fn the_deploy_job_takes_the_workers_settings_from_the_commit() {
+    let site = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/site.yml");
+    let jobs = jobs(&std::fs::read_to_string(site).unwrap().replace("\r\n", "\n"));
+    let [build, deploy] = jobs.as_slice() else {
+        panic!("site.yml has {} jobs", jobs.len())
+    };
+    let handed_over = build.split("uses: actions/upload-artifact@").nth(1).unwrap();
+    assert!(
+        handed_over.contains("path: |\n            _site\n            worker/build\n          if-no-files-found"),
+        "{handed_over}"
+    );
+    assert!(deploy.contains("sparse-checkout: worker/wrangler.jsonc\n") && deploy.contains("path: built\n"));
+}
+
 /// A windowed app that lacks a library in one of the two starts in neither.
 #[test]
 fn the_sandbox_and_the_install_check_have_the_same_libraries() {
