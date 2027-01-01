@@ -36,6 +36,7 @@ What BloodBath changed against [RattleYard](https://github.com/Bigchaka02/Rattle
 ### Website and API
 
 - The website and the API are built for `https://hadeychaker.com/bloodbath`, for now.
+- API records have `works_on`, which says "Linux (x86-64)" when there is no file for Linux on ARM64.
 - One Cloudflare Worker serves both. GitHub Pages and the Worker's 10-minute refresh of the index are gone.
 
 ### Releases and workflows
