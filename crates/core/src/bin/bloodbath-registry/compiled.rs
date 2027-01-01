@@ -299,7 +299,8 @@ fn not_looked_at(file: &str, why: String) -> Why {
     Why::Unknown(format!("{file} was not looked at: {why}"))
 }
 
-/// Which programs that `app` puts on PATH from `file` are Blood's.
+/// Which programs that `app` puts on PATH from `file` are Blood's, and the
+/// other programs beside them that are not.
 fn read(app: &App, file: &Fetched) -> Result<blood::Download, Why> {
     let unknown = |e: String| not_looked_at(&file.name, e);
     let content = file.work.0.join("content");
@@ -318,6 +319,7 @@ fn read(app: &App, file: &Fetched) -> Result<blood::Download, Why> {
     if opened.is_empty() {
         return Err(Why::Refused(format!("no program was found in {}", file.name)));
     }
+    let placed: Vec<PathBuf> = opened.iter().map(|(_, path)| path.clone()).collect();
     let mut programs = Vec::new();
     for (name, path) in opened {
         // Only programs for PATH need a name that is easy to type.
@@ -352,7 +354,31 @@ fn read(app: &App, file: &Fetched) -> Result<blood::Download, Why> {
             file.name
         )));
     }
-    let [found] = found;
+    let [mut found] = found;
+    if file.format.is_archive() {
+        found.programs.extend(others(&content, &placed).map_err(unknown)?);
+    }
+    Ok(found)
+}
+
+/// The programs below `dir` that are neither `placed` on PATH nor Blood's.
+/// shortcut: one larger than `MAX_PROGRAM` is not named, because that is
+/// nearly always data.
+fn others(dir: &Path, placed: &[PathBuf]) -> Result<Vec<Program>, String> {
+    let mut entries: Vec<_> = fs::read_dir(dir)
+        .and_then(Iterator::collect)
+        .map_err(|e| e.to_string())?;
+    entries.sort_by_key(fs::DirEntry::path);
+    let mut found = Vec::new();
+    for entry in entries {
+        let (path, kind) = (entry.path(), entry.file_type().map_err(|e| e.to_string())?);
+        if kind.is_dir() {
+            found.extend(others(&path, placed)?);
+        } else if kind.is_file() && !placed.contains(&path) && entry.metadata().is_ok_and(|m| m.len() <= MAX_PROGRAM) {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            found.extend(program(name, &path)?.filter(|p| !p.blood));
+        }
+    }
     Ok(found)
 }
 
@@ -454,14 +480,12 @@ fn programs_of(file: &Path) -> Result<Vec<Program>, String> {
     Ok(found)
 }
 
-/// `path` when it is an ELF or Mach-O program. Libraries and object files are not.
+/// `path` when it is a program for a system that BloodBath lists programs for.
 fn program(name: String, path: &Path) -> Result<Option<Program>, String> {
     let bytes = read_program(path)?;
-    let library = name.contains(".so.") || [".so", ".dylib", ".o", ".class"].iter().any(|x| name.ends_with(x));
-    let program = [b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"]
-        .iter()
-        .any(|magic| bytes.starts_with(*magic));
-    Ok((program && !library).then(|| Program {
+    // An ELF program can look like a library: only the name tells.
+    let library = name.contains(".so.") || name.ends_with(".so");
+    Ok((blood::is_program(&bytes) && !library).then(|| Program {
         name,
         blood: blood::detect(&bytes).is_some(),
         size: bytes.len() as u64,
@@ -712,6 +736,32 @@ mod tests {
 
         let changed = look_once(&mut resolved("v1", &other).app, &mut |_| Ok(elf("blood")));
         assert_eq!(check(&changed, &[]).outcome, Outcome::Human, "{changed:?}");
+    }
+
+    #[test]
+    fn a_program_beside_it_that_is_not_bloods_is_named() {
+        let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
+        let files = [
+            ("tool", "blood"),
+            ("bin/helper", "other"),
+            ("bin/own", "blood"),
+            ("lib/c.so", "other"),
+        ];
+        for (path, program) in files {
+            let bytes = elf(program);
+            let mut header = tar::Header::new_gnu();
+            header.set_size(bytes.len() as u64);
+            header.set_mode(0o755);
+            tar.append_data(&mut header, path, &bytes[..]).unwrap();
+        }
+        let archive = tar.into_inner().unwrap().finish().unwrap();
+        let mut app = resolved("v1", &archive).app;
+        app.manifest.binaries = vec!["tool".into()];
+        app.meta.assets[0].name = "tool-x86_64-linux.tar.gz".into();
+        look_once(&mut app, &mut |_| Ok(archive.clone())).unwrap();
+        assert_eq!(app.blood(), Some(blood::Kind::Partly));
+        assert_eq!(blood::names(&app.meta.blood, true), "tool");
+        assert_eq!(blood::names(&app.meta.blood, false), "helper");
     }
 
     /// `blood`, marked as a program for ARM64.

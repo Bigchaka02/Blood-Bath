@@ -24,15 +24,26 @@ pub fn detect(program: &[u8]) -> Option<Platform> {
         let marked = has_elf_mark(program) == Some(true) || has_trap_text(program);
         return marked.then_some(Platform { os: Os::Linux, arch });
     }
-    let mac = [Some(program), universal_arm64(program)]
-        .into_iter()
-        .flatten()
-        .find(|p| is_mac_program(p) == Some(true))?;
+    let mac = mac_program(program)?;
     let marked = has_macho_mark(mac) == Some(true) || has_trap_text(mac);
     marked.then_some(Platform {
         os: Os::Macos,
         arch: Arch::Aarch64,
     })
+}
+
+/// A program for a system [`detect`] knows, whatever compiled it. An ELF
+/// library counts too: it has the same form.
+pub fn is_program(file: &[u8]) -> bool {
+    elf_arch(file).is_some() || mac_program(file).is_some()
+}
+
+/// The Mac program for ARM64 that `file` is, or has in it.
+fn mac_program(file: &[u8]) -> Option<&[u8]> {
+    [Some(file), universal_arm64(file)]
+        .into_iter()
+        .flatten()
+        .find(|p| is_mac_program(p) == Some(true))
 }
 
 fn has_trap_text(program: &[u8]) -> bool {
@@ -173,7 +184,8 @@ impl Program {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Download {
     pub file: String,
-    /// The programs it puts on PATH.
+    /// The programs it puts on PATH, and those beside them that Blood did not
+    /// compile.
     pub programs: Vec<Program>,
 }
 
