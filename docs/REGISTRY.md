@@ -2,7 +2,7 @@
 
 The registry is the list of applications behind BloodBath: each one, the programs it replaces and how to install it. It is kept in this repository and changed through pull requests.
 
-Nothing is published yet. The repository holds the first 36 apps, and no app has been scanned.
+Nothing is published yet. The repository holds the first 113 apps, and no app has been scanned.
 
 ```
 registry/apps/*.toml ──▶ Registry workflow ──▶ index.json ──▶ BloodBath app and command line
@@ -45,7 +45,7 @@ A pull request that adds an app also goes through the [New app check](../CONTRIB
 
 ## In the index
 
-For each application the index stores what was found in each system's download: the file's name and, for each program, whether Blood compiled it. It also stores what the project's `package.blood` says the app [may use](../CONTRIBUTING.md#what-an-app-may-use). The language share, crate name and RustSec advisories that Rustyard's index carries are gone.
+For each application the index stores what was found in each system's download: the file's name, each program it puts on PATH and whether Blood compiled it, and any other program in it that Blood did not compile. It also stores what the project's `package.blood` says the app [may use](../CONTRIBUTING.md#what-an-app-may-use). The language share, crate name and RustSec advisories that Rustyard's index carries are gone.
 
 ## Commands
 

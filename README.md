@@ -10,9 +10,9 @@ BloodBath is an app store and package manager for programs written in [Blood](ht
 
 **Not launched.**
 
-- There is no release, no website and no published index.
+- There is no release, no website and no published index. The website and its API will be at `https://hadeychaker.com/bloodbath`, for now.
 - The index in this repository, which a build from source carries, is **unscanned**: no app in it has been through VirusTotal, a source review or a sandbox.
-- The workflows have not run on this code, and neither have the Mac and Linux ARM64 builds.
+- CI tests the code on Linux x86-64, Linux ARM64 and a Mac. Nothing that publishes or deploys has run, and no release has been built.
 - Blood itself is early pre-alpha.
 
 The [plan](docs/plan/README.md) says what is left before a launch.
@@ -43,8 +43,8 @@ A temporary `HOME` keeps your own files out of it:
 
 ```console
 $ HOME=$(mktemp -d) target/debug/bloodbath search jq
-bjq            Runs jq filters over JSON files, with jq's options and…   13003★  drop-in for jq, access unknown
-uq             Queries, edits and converts YAML, JSON, XML, TOML and …      15★  similar for jq, full access
+bjq            Runs jq filters over JSON files, with jq's options and…   35516★  drop-in for jq, access unknown
+uq             Queries, edits and converts YAML, JSON, XML, TOML and …      19★  similar for jq, full access
 
 $ HOME=$(mktemp -d) target/debug/bloodbath info bloodtop
 bloodtop (Application)
@@ -76,7 +76,7 @@ bjq is one of Anomaly's own tools, so its stars are those of the whole Blood rep
 
 The registry is built to do this when it publishes the index. It has not yet, as [Status](#status) says.
 
-- It reads the release file and looks for the mark Blood's compiler leaves, for the system the file is offered on. Nothing is run.
+- It reads the release file and looks for [what Blood leaves in a program](docs/HOW-IT-WORKS.md#compiled-by-blood), for the system the file is offered on. Nothing is run.
 - VirusTotal scans the file. A flagged release is not offered unless a maintainer accepts that exact file.
 - A repository that is re-created or changes owner, or a file replaced in a release, keeps the previous release on offer until a maintainer has looked.
 - BloodBath checks the download against a checksum before installing it, and tells you when there is none.
@@ -89,16 +89,18 @@ A Blood project can limit what its app may use, such as files or the network, an
 
 | Label | Meaning | Apps today |
 |---|---|---|
-| Limited access | Only what the label's note lists | 0 |
-| Partly limited | There is a limit, but something in the app can go past it | 9 |
-| Full access | The project sets no limit, which is common | 17 |
-| Access unknown | BloodBath could not read it | 10 |
+| Limited access | Only what the label's note lists | 2 |
+| Partly limited | There is a limit, but something in the app can go past it | 30 |
+| Full access | The project sets no limit, which is common | 66 |
+| Access unknown | BloodBath could not read it | 15 |
+
+The 15 unknown are Anomaly's own tools: their release feed does not say which source a file was built from.
 
 [What each label requires](CONTRIBUTING.md#what-an-app-may-use).
 
 ## What is in the catalogue
 
-36 apps: 24 for Linux and Macs, 10 for Linux only and 2 for Macs only. Macs means Apple silicon. Linux means x86-64, and in most apps ARM64 too; 12 have no ARM64 file. One app is labelled **Partly Blood**, and 19 have no icon. An app released for Macs only as a `.dmg` is not offered.
+113 apps: 83 for Linux and Macs, 24 for Linux only and 6 for Macs only. Linux x86-64 has 107 of them, Linux ARM64 65 and Macs with Apple silicon 89. Five are labelled **Partly Blood**, and 50 have no icon. An app released for Macs only as a `.dmg` is not offered. Transfuse and search know 443 programs by name, from [`registry/incumbents.toml`](registry/incumbents.toml).
 
 To add one, see [Add an app](CONTRIBUTING.md#add-an-app). A manifest is data only.
 

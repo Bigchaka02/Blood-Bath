@@ -9,7 +9,7 @@ One Rust workspace, forked from [RattleYard](https://github.com/Bigchaka02/Rattl
 | `crates/core` | Registry types, search, file matching, the install engine, replace, Transfuse and the records scripts read. Also the programs `bloodbath-registry` (builds the index), `bloodbath-site` (builds the website) and `bloodbath-compat` (install tests) | |
 | `crates/bloodbath` | The command line, the desktop app (iced) and the local MCP server | Yes |
 | `crates/api` | The REST API and remote MCP server, as plain functions | Yes |
-| `worker` | The Cloudflare Worker around `crates/api`. Its own workspace | Through `api` |
+| `worker` | The Cloudflare Worker that serves the website's files and, through `crates/api`, the API. Its own workspace | Through `api` |
 | `crates/site-web` | What the website runs in the browser, as WebAssembly | Yes |
 | `crates/app-check` | The New app check's fixed rules and source review | No |
 | `crates/xtask` | Project tasks | Yes |

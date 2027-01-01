@@ -21,9 +21,9 @@ cargo build --release --locked -p bloodbath --no-default-features
 
 The code reaches `main` only with the first merge ([launch guide, stage 1](guides/launch.md#1-put-the-code-on-main)). Until then, build in the copy of the code you have. The website shows a shorter command, `cargo install --locked --git https://github.com/Bigchaka02/Blood-Bath bloodbath`, which also builds `main`.
 
-The program is `target/release/bloodbath`. Copy it to a folder on your PATH if you like. On Linux the window needs X11 or Wayland. So far it has been built and tried on Linux x86-64; the Linux ARM64 and Mac builds have not run.
+The program is `target/release/bloodbath`. Copy it to a folder on your PATH if you like. On Linux the window needs X11 or Wayland. CI tests it on Linux x86-64, Linux ARM64 and a Mac. No release has been built.
 
-A build from source carries the committed `registry/index.json`: 36 apps, none of them scanned. No catalogue is published online yet.
+A build from source carries the committed `registry/index.json`: 113 apps, none of them scanned. No catalogue is published online yet.
 
 On an x86-64 processor without AVX2, BloodBath [warns](HOW-IT-WORKS.md#processor) that a Blood program may not run.
 

@@ -20,11 +20,11 @@ BloodBath has not launched. This guide says how adding an app and changing the c
 | --- | --- |
 | Open source | A public GitHub repository with an open-source license |
 | Download | A release with a download for Linux x86-64, Linux ARM64 or a Mac with Apple silicon: a `.tar.gz`, `.tar.xz`, `.zip` or the program itself |
-| Built by Blood | A program in the download was compiled by Blood. If some of its programs were not, the app is labelled **Partly Blood** |
+| Built by Blood | A program it puts on PATH was compiled by Blood. If any program in the download was not, the app is labelled **Partly Blood** |
 | One app per repository | Except Anomaly's own tools, which come from [Anomaly's feed](#anomalys-tools) |
 | Data only | A manifest has no commands or scripts |
 
-Blood is recognised from the released program, not from GitHub's language list: Blood's compiler leaves a mark in Linux and Mac programs ([decision 2](docs/decisions/README.md#2-recognise-blood-from-the-program)). Windows programs and WebAssembly carry none, so Windows downloads are not offered, and neither are downloads for Intel Macs.
+Blood is recognised from the released program, not from GitHub's language list: Blood leaves [two signs](docs/HOW-IT-WORKS.md#compiled-by-blood) in Linux and Mac programs ([decision 2](docs/decisions/README.md#2-recognise-blood-from-the-program)). Windows programs and WebAssembly are not looked at, so Windows downloads are not offered, and neither are downloads for Intel Macs.
 
 The registry downloads each system's file and reads its programs without running them. A file it cannot open (an AppImage, `.deb`, `.rpm`, `.dmg`, `.pkg` or another format), or with no program that Blood compiled for that system, is left out. So a Mac app released only as a `.dmg` is not offered. The app is refused when:
 
@@ -86,7 +86,7 @@ A pull request that adds an app is checked in this order:
 
 | Check | What it looks at | Can stop a listing |
 | --- | --- | --- |
-| Compiled by Blood | The programs in each system's download. If some are not Blood's, a maintainer decides | Yes, when none is |
+| Compiled by Blood | The programs in each system's download. If some are not Blood's, or only the text of Blood's runtime shows it, a maintainer decides | Yes, when none is |
 | Provenance | Where each release file came from | No |
 | Publisher | The age and track record of the account that owns the repository (new projects) | No |
 | VirusTotal | Each file offered, for every new app | Yes |
@@ -230,7 +230,7 @@ For applications, `[packages]`, `[install.windows]` and a package manager under 
 
 `alternatives_to` names programs from [`registry/incumbents.toml`](registry/incumbents.toml). Add a program there if it is missing, with the command names (and for windowed programs the app menu names) that show it is installed. Give it a `maker` when the company's name isn't part of the program's.
 
-A plain name means a full replacement. When an app replaces only part of a program, mark it `partial` and fill in the three fields:
+A plain name means a full replacement. When an app replaces only part of a program, mark it `partial` and fill in `notes` and `checked`. Add `compared_on` only if you ran both programs:
 
 ```toml
 alternatives_to = [
@@ -245,8 +245,10 @@ alternatives_to = [
 | Field | What to write |
 | --- | --- |
 | `notes` | What is missing, and when people should keep the old program |
-| `compared_on` | The system you compared them on: `windows`, `macos` or `linux` |
+| `compared_on` | Only if you ran both programs: the system you ran them on, `windows`, `macos` or `linux` |
 | `checked` | The day you last checked the comparison, as `YYYY-MM-DD` |
+
+Without `compared_on`, the comparison reads "Compared from the documentation, checked" and the date.
 
 Be honest. Don't claim an app is better because it is written in Blood.
 
@@ -296,7 +298,7 @@ The app needs `libxkbcommon-dev` and `libwayland-dev` on Linux.
 - **Adding an app never needs Rust code.** Teach the file matcher a general naming rule instead, with a test in `crates/core/src/assets.rs`.
 - **Be honest in the UI.** What is unknown is shown as unknown. If BloodBath can't verify, automate or undo something, it says so.
 - **Don't break the API.** The JSON in `crates/core/src/api.rs` only gains fields. Update `site/openapi.json` in the same change.
-- **Use only our own addresses.** Until one is chosen, the placeholders are `bloodbath.example` and `api.bloodbath.example`.
+- **One address.** The website and API are at `SITE` in `crates/core/src/api.rs`, `https://hadeychaker.com/bloodbath` for now. Use it in code rather than writing it again ([moving it](docs/DEVELOPMENT.md#move-to-another-address)).
 - **Commit messages** are short and plain.
 
 More: [Development](docs/DEVELOPMENT.md) and [How BloodBath works](docs/HOW-IT-WORKS.md).

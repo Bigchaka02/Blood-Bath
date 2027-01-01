@@ -32,16 +32,21 @@ registry/apps/*.toml ──(GitHub Actions)──▶ index.json ──(one condi
 
 ### Compiled by Blood
 
-The registry looks at the released program, not at GitHub's language list ([decision 2](decisions/README.md#2-recognise-blood-from-the-program)). It downloads the file of each system, checks its published SHA-256 when there is one, unpacks it and reads each program it would put on PATH. Blood's compiler leaves a mark in Linux and Mac programs, and a program counts only on the system it was compiled for. Nothing is run. The answer is reused only while the release, the download and the program list stay the same.
+The registry looks at the released program, not at GitHub's language list ([decision 2](decisions/README.md#2-recognise-blood-from-the-program)). It downloads the file of each system, checks its published SHA-256 when there is one, unpacks it and reads its programs. Nothing is run. A Linux or Mac program is Blood's when it has either of two signs:
+
+- the section in which Blood's compiler keeps source places (`.blood_blame` on Linux, `__blood_blame` on a Mac),
+- the text Blood's runtime prints when a program stops itself (`blood trap: %s in %.*s`). A build with `--strip-blame` has only this one.
+
+A program counts only on the system it was compiled for. The answer is reused only while the release, the download and the program list stay the same.
 
 | Kind | Meaning | In records |
 |---|---|---|
-| Blood | Every program carries Blood's mark | `all` |
-| Partly Blood | Some programs do not. Listed and labelled, and Transfuse never suggests it | `partly` |
+| Blood | Every program in the downloads is Blood's | `all` |
+| Partly Blood | Some program is not, whether BloodBath puts it on PATH or it only comes in the archive. Listed and labelled, and Transfuse never suggests it | `partly` |
 
-The mark does not show whether C code was linked into a program.
+Scripts and libraries are not counted, and neither is a program over 256 MB that is not put on PATH. The signs do not show whether C code was linked into a program.
 
-A file that cannot be opened or holds no program that Blood compiled is left out. An app with no file left, or with a program name BloodBath does not accept, is refused. A download too large to read (over 1 GiB unpacked, or a program over 256 MB) gets no answer. An app already listed then keeps its previous release, and a maintainer is told. The mark shows what compiled a program, not that it is safe, and it could be forged.
+A file that cannot be opened, or with no program of Blood's to put on PATH, is left out. An app with no file left, or with a program name BloodBath does not accept, is refused. A download too large to read (over 1 GiB unpacked, or a program for PATH over 256 MB) gets no answer. An app already listed then keeps its previous release, and a maintainer is told. The signs show what compiled a program, not that it is safe, and they could be forged.
 
 ### Processor
 
@@ -60,6 +65,8 @@ BloodBath does not build apps: no Cargo and no `blood build` ([decision 8](decis
 ## Search
 
 The app and `bloodbath search` search the registry on your computer. The website is built to run the same search code in the browser, compiled to WebAssembly. The [REST API](API.md) and both [MCP servers](MCP.md) use that code too, so every surface ranks alike. A program you already use ("jq", "grep") finds what replaces it. Other words are matched against apps' names, programs, categories, keywords and descriptions, and apps that match more of them come first.
+
+On your computer, search, the window's lists and Transfuse show only apps with a file for it: Linux ARM64, for one, does not list an app that has only x86-64 files. Such an app is still found by its name, and BloodBath says it has no file for your computer. The website, the API and the remote MCP server list every app.
 
 ### Features
 
@@ -120,6 +127,8 @@ An application comes from the download of its release for your system. BloodBath
 | ZIP, tar.gz, tar.xz, standalone executable | Installs it and puts its programs on PATH | Automatic | Automatic |
 
 The code inherited from Rustyard can also handle other formats, system installers and package managers. No application uses that: a manifest of an application may not name packages, and only the formats above pass the [Blood check](../CONTRIBUTING.md#rules).
+
+Two apps can have the same command, such as hemo and Hemoglobin, or Transfuse and blood-transfusion. The second is not installed, and the message names the first. Remove that one to install the other.
 
 Package managers matter only for programs you already have. [Transfuse](#transfuse) finds them, and [Replace](#replace-or-install-a-copy) can change what an old name opens. Neither removes them.
 
@@ -245,19 +254,21 @@ The app has every command. Built with `--no-default-features`, the same `bloodba
 - Names and descriptions come from the apps' authors. Names are at most 64 characters without control or text-direction characters, records carry descriptions on one line without those characters and at most 400 characters long, and the server tells agents to treat this text as information, never as instructions.
 - It reads one message per line, up to 1 MiB, refuses JSON-RPC batches, and caps queries and app names at 200 characters.
 
-Agents that cannot run programs are meant to use public data instead. Neither address exists yet; both are placeholders.
+Agents that cannot run programs are meant to use public data instead, under `https://hadeychaker.com/bloodbath`, for now. It is not deployed.
 
 ```
-index.json ──(Site workflow)──▶ bloodbath.example/api/v1/*.json ──▶ api.bloodbath.example (Cloudflare Worker)
-                                 index, apps, incumbents,           /v1/search, /v1/apps/<id>,
-                                 categories, features,              /v1/alternatives/<program>,
-                                 openapi.json                       /v1/features, /v1/resolve,
-                                                                    /v1/compare, /mcp
+index.json ──(Site workflow)──▶ one Cloudflare Worker at hadeychaker.com/bloodbath
+                                 files    /api/v1/index.json, apps.json, apps/<id>.json,
+                                          incumbents.json, categories.json, features.json,
+                                          openapi.json
+                                 answers  /api/v1/search, /api/v1/apps/<id>,
+                                          /api/v1/alternatives/<program>, /api/v1/features,
+                                          /api/v1/resolve, /api/v1/compare, /api/mcp
 ```
 
-The Worker is Rust compiled to WebAssembly: `worker/` is a thin shell around `crates/api`, which answers with `crates/core`'s own search and records, so the API ranks exactly like `bloodbath search`. It reads only `index.json`, holds it in memory, installs nothing and does not log queries.
+The Worker is Rust compiled to WebAssembly: `worker/` is a thin shell around `crates/api`, which answers with `crates/core`'s own search and records, so the API ranks exactly like `bloodbath search`. It reads only the `index.json` deployed with it, holds it in memory, installs nothing and does not log queries ([who answers what](../worker/README.md#who-answers-what)).
 
-**How new registry data reaches agents.** Once it is all running, a registry change starts the Registry workflow, which publishes `index.json`; the Site workflow then rebuilds bloodbath.example, `/api/v1` included, so a pulled app disappears from every file. GitHub Pages caches files for up to 10 minutes, and the Worker checks for a new version at most every 10 minutes. It keeps its last good copy when the new one is missing, broken, too large or less than half the size. `bloodbath mcp` reads the registry release directly: before every install or update, and at most hourly for searches. The records (`crates/core/src/api.rs`) carry `"schema": 1`; within a schema version fields are only added.
+**How new registry data reaches agents.** Once it is all running, a registry change starts the Registry workflow, which publishes `index.json`. The Site workflow then builds the website and the Worker from it and deploys them together, so a pulled app disappears from every file and from search. A client may reuse an API answer for five minutes. `bloodbath mcp` reads the registry release directly: before every install or update, and at most hourly for searches. The records (`crates/core/src/api.rs`) carry `"schema": 1`; within a schema version fields are only added.
 
 ## Where files go
 
@@ -275,9 +286,9 @@ Set `BLOODBATH_HOME` to keep everything in one directory (portable mode). `blood
 - **Nothing is published.** There is no release, registry download, website or API.
 - **No Windows or Intel Mac apps.** Their programs are not listed. On Windows, use BloodBath inside WSL2.
 - **A Mac app released only as a `.dmg` is not offered**, because the registry cannot open it.
-- **Linux ARM64 search shows too much.** It also lists apps that have only x86-64 files, and installing one ends in an error.
 - **Signatures are not verified**, only checksums.
 - **The checks have not run.** No VirusTotal scan, source review, sandbox run or Compat install test has been done for BloodBath. The sandbox is built for Linux x86-64 only.
-- **Access is what the project says.** BloodBath does not repeat the compiler's check, and it is not a sandbox. No app in the catalogue is Limited access today.
+- **Access is what the project says.** BloodBath does not repeat the compiler's check, and it is not a sandbox. 2 of the 113 apps in the catalogue are Limited access today.
 - **Transfuse can miss programs** that its [list](../registry/incumbents.toml) does not name.
-- **19 of the 36 apps have no icon.** An app with none shows a letter until its manifest names an `icon`.
+- **50 of the 113 apps have no icon.** An app with none shows a letter until its manifest names an `icon`.
+- **Some Blood programs may not be recognised.** One built with `--trap abort` may have [neither sign](#compiled-by-blood).

@@ -11,6 +11,7 @@
 | 7 | [Asleep until launch](#7-asleep-until-launch) |
 | 8 | [No build from source](#8-no-build-from-source) |
 | 9 | [Full facts in the first index](#9-full-facts-in-the-first-index) |
+| 10 | [One Worker for the website and the API](#10-one-worker-for-the-website-and-the-api) |
 
 ## 1. Fork RattleYard by script
 
@@ -22,11 +23,11 @@
 
 ## 2. Recognise Blood from the program
 
-**Chosen.** Read the released file. Blood's compiler puts a section `.blood_blame` in every Linux (ELF) program and `__TEXT,__blood_blame` in every Mac (Mach-O) one, and `strip` keeps it. An app is all Blood or **Partly Blood**.
+**Chosen.** Read the released file. A Linux (ELF) or Mac (Mach-O) program is Blood's when it has the section for source places that Blood's compiler adds (`.blood_blame`, `__TEXT,__blood_blame`) or the text its runtime prints when a program stops itself (`blood trap: %s in %.*s`). `strip` keeps both; a build with `--strip-blame` has only the text, and one with `--trap abort` may have neither. Of 518 programs looked at, 454 had both, 4 only the text and 60 neither. An app is all Blood or **Partly Blood**, counting every program in its downloads.
 
 **Why.** GitHub does not know the language.
 
-**Rejected.** GitHub's language list. RattleYard's native and mixed: C code linked into a program cannot be told from the file. Windows programs and WebAssembly carry no mark.
+**Rejected.** GitHub's language list. RattleYard's native and mixed: C code linked into a program cannot be told from the file. Windows programs and WebAssembly are not looked at.
 
 ## 3. Three platforms, one file each
 
@@ -83,3 +84,11 @@
 **Why.** RattleYard's first index was made by hand and lacked them.
 
 **Rejected.** Keeping code for an index without them where nothing needs it.
+
+## 10. One Worker for the website and the API
+
+**Chosen.** One Cloudflare Worker serves the website's files and answers the API beside them, under `https://hadeychaker.com/bloodbath` for now. `SITE` in `crates/core/src/api.rs` is the one place for the address. The Site workflow deploys both, in a job that alone sees the token.
+
+**Why.** The Worker reads the index from the files deployed with it, so a new index is a new deployment and nothing needs refreshing.
+
+**Rejected.** GitHub Pages for the files, with a Worker that looked for a new index every 10 minutes.

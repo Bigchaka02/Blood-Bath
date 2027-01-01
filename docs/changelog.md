@@ -14,21 +14,29 @@ What BloodBath changed against [RattleYard](https://github.com/Bigchaka02/Rattle
 
 ### Catalogue
 
-- The first 36 apps.
+- The first 113 apps.
+- A partial alternative needs `compared_on` only when someone ran both programs. Without it the comparison is said to be from the documentation.
 - Credits name RattleYard and Rustyard ([NOTICE.md](../NOTICE.md)).
 
 ### Blood programs
 
-- A program is recognised by the mark Blood's compiler leaves in Linux and Mac programs.
-- An app is all Blood or **Partly Blood**. Native and mixed are gone.
+- A Linux or Mac program is recognised as Blood's by its section of source places or by the text Blood's runtime prints.
+- An app is all Blood or **Partly Blood**, counting every program in its downloads. Native and mixed are gone.
 - The `blood` field of app records is `all`, `partly` or `null`.
 
 ### Platforms and processors
 
 - One file each for Linux x86-64, Linux ARM64 and Macs with Apple silicon, each read and scanned before it is offered. RattleYard listed Linux x86-64 only.
 - A program counts only on the system Blood compiled it for.
+- Lists and suggestions on your computer leave out apps with no file for it.
+- When two apps have the same command, installing the second names the first.
 - Files and updates are offered only on the system they are for.
 - A processor without AVX2 is warned before installing instead of refused.
+
+### Website and API
+
+- The website and the API are built for `https://hadeychaker.com/bloodbath`, for now.
+- One Cloudflare Worker serves both. GitHub Pages and the Worker's 10-minute refresh of the index are gone.
 
 ### Releases and workflows
 

@@ -12,7 +12,7 @@ Details for working on BloodBath's code. Start with [CONTRIBUTING.md](../CONTRIB
 | `crates/site-web` | What the website runs in the browser (search, filters, theme, downloads), compiled to WebAssembly |
 | `crates/app-check` | The New app check: rules over a submitted app's source, and Claude reading it |
 | `crates/xtask` | Project tasks, below |
-| `worker` | The Cloudflare Worker around `crates/api` ([worker/README.md](../worker/README.md)) |
+| `worker` | The Cloudflare Worker that serves the website and the API ([worker/README.md](../worker/README.md)) |
 | `registry` | App manifests, the programs they replace, and pulled releases |
 | `.github` | The workflows, the issue forms and the scripts the workflows call ([Workflows](#workflows)) |
 | `site` | The website's stylesheet, pictures, fonts, the OpenAPI file and `theme.js`, which sets a picked theme before the page is drawn |
@@ -40,6 +40,24 @@ cargo check -p bloodbath-core --lib --no-default-features --target wasm32-unknow
 ```
 
 The Worker workflow is there to check it.
+
+## Move to another address
+
+The website and its API are at `https://hadeychaker.com/bloodbath`, for now. To move them to a domain of their own, or to another path:
+
+1. Change the address in `SITE` in `crates/core/src/api.rs` (the `site!` macro), with no slash at the end. The pages' links and the API follow it.
+2. Change the files that cannot read it:
+   - `packaging/nfpm.yaml`, `site/install.sh`, `site/install.ps1`, `site/openapi.json` and `site/programs/NOTICES.txt`,
+   - in `worker/wrangler.jsonc`, the two routes, their `zone_name` and `base_path` (empty on a domain of its own).
+3. Run the test, which names what still disagrees:
+
+   ```sh
+   cargo test -p bloodbath-core --features site --test address
+   ```
+4. Change the documents that name the address. The test does not read them: `git grep hadeychaker` finds them.
+5. In Cloudflare, give the token the new zone, make sure the new DNS record is proxied and [check that a server can reach it](guides/launch.md#check-that-a-server-can-reach-it).
+
+Programs already released keep the old address, so move before the first release if you can.
 
 ## Dependencies
 
@@ -72,8 +90,8 @@ The files are in `.github/workflows/`. Publishing, deploying, scheduled runs and
 | New app check | [Checks a submitted app](../CONTRIBUTING.md#how-a-new-app-is-checked) | Sleeps |
 | Compat | [Install tests](HOW-IT-WORKS.md#install-checks) | Sleeps |
 | Release | Drafts a release | Sleeps |
-| Site | Builds and deploys the website | Sleeps |
-| Worker | Tests and deploys the API | Sleeps |
+| Site | Builds the website and the Worker, and deploys both to Cloudflare | Sleeps |
+| Worker | Tests the Worker | Sleeps |
 
 ## Releases
 

@@ -2,7 +2,7 @@
 
 BloodBath's catalog is meant for scripts and agents in two forms: a search API, and the whole registry as static JSON files. Neither needs a key or an account, and both allow any origin.
 
-**Neither is deployed.** `bloodbath.example` and `api.bloodbath.example` are placeholder addresses that do not work, and no catalogue is published online yet.
+**Neither is deployed.** Both will be under `https://hadeychaker.com/bloodbath`, for now. The addresses on this page do not work yet, and no catalogue is published online.
 
 - [REST API](#rest-api)
 - [Data files](#data-files)
@@ -11,7 +11,7 @@ BloodBath's catalog is meant for scripts and agents in two forms: a search API, 
 
 ## REST API
 
-A public, read-only JSON API, at the placeholder `https://api.bloodbath.example`. CORS is open to any origin and queries are not logged. It runs the same search code as the `bloodbath` CLI, so results rank the same.
+A public, read-only JSON API, at `https://hadeychaker.com/bloodbath/api`; the paths below start there. CORS is open to any origin and queries are not logged. It runs the same search code as the `bloodbath` CLI, so results rank the same.
 
 | Endpoint | Returns |
 |---|---|
@@ -25,11 +25,11 @@ A public, read-only JSON API, at the placeholder `https://api.bloodbath.example`
 
 The contract is [`site/openapi.json`](../site/openapi.json) (OpenAPI 3.1). Errors are JSON (`{"error": "..."}`). The limit is 60 requests a minute per IP address.
 
-The API is a Cloudflare Worker written in Rust and compiled to WebAssembly. [`worker/README.md`](../worker/README.md) covers how it is built, run and deployed.
+The API is a Cloudflare Worker written in Rust and compiled to WebAssembly. The same Worker serves the website and the data files, and a new index is a new deployment. [`worker/README.md`](../worker/README.md) covers how it is built, run and deployed.
 
 ## Data files
 
-The site build publishes the whole [registry](REGISTRY.md) as JSON and rebuilds it after every change. No rate limit.
+The site build publishes the whole [registry](REGISTRY.md) as JSON and rebuilds it after every change. No rate limit. The paths below start at `https://hadeychaker.com/bloodbath`.
 
 | File | Contents |
 |---|---|
@@ -137,7 +137,7 @@ For `q=terminal with gpu rendering and vi mode without ai`:
 `/v1/compare?apps=<id>,<id>&features=vi%20mode` puts 2 to 8 apps, by id, side by side. `features` takes up to 30 ids, names or aliases; without it, every feature any of the apps has a claim for is compared. Each feature has one cell per app, in the order of `apps`, with its `state`, the systems it holds on in `os`, and its `evidence` in the same form as `feature_evidence`. A `null` state means unknown: no claim yet, which is not the same as `no`. A claim's `evidence.checked` is `null` until a person has checked it. An app id BloodBath does not know gives a 404 that names it.
 
 ```json
-{"apps":[{"id":"example","name":"Example","page":"https://bloodbath.example/apps/example/"}, ...],
+{"apps":[{"id":"example","name":"Example","page":"https://hadeychaker.com/bloodbath/apps/example/"}, ...],
  "features":[{"id":"vim-keybindings","name":"Vim keybindings","cells":[
    {"app":"example","state":"yes","os":[],"evidence":{"source":"extracted","quote":"...","checked":null, ...}},
    ...]}]}

@@ -10,7 +10,7 @@ BloodBath speaks the [Model Context Protocol](https://modelcontextprotocol.io), 
 | **Needs** | BloodBath installed | Nothing |
 | **Available** | Build BloodBath from source | Not deployed |
 
-No catalogue is published online yet. The local server uses the one built into BloodBath.
+No catalogue is published online yet. The local server uses the one built into BloodBath. It lists only apps with a file for your computer; the remote server lists all.
 
 ## Local MCP server
 
@@ -47,7 +47,7 @@ Each change needs your approval. The server refuses downloads without a checksum
 
 ## Remote MCP server
 
-A read-only server at `/mcp` on the API, not deployed yet. `https://api.bloodbath.example/mcp` is a placeholder address that does not work. It is not listed in any MCP registry.
+A read-only server at `https://hadeychaker.com/bloodbath/api/mcp`, for now. It is not deployed, so that address does not work yet. It is not listed in any MCP registry.
 
 | Tool | What it does |
 |---|---|
