@@ -1,0 +1,9 @@
+name = "bloodtop"
+repository = "https://github.com/sauryagur/bloodtop"
+description = "Shows processor, memory, disk, network and graphics card use next to a process tree. Needs glibc 2.36."
+category = "system"
+alternatives_to = [
+  { name = "top", relation = "partial", notes = "Has its own keys and flags, reads btop's themes, and runs on Linux only.", checked = "2026-12-26" },
+]
+binaries = ["bloodtop"]
+keywords = ["system monitor", "process", "cpu", "memory"]

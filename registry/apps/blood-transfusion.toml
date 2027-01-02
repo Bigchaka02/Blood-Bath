@@ -1,0 +1,10 @@
+name = "Transfusion"
+repository = "https://github.com/robzilla1738/blood-transfusion"
+description = "Sends files between two computers with a short code, encrypted and without an account."
+category = "productivity"
+alternatives_to = [
+  { name = "magic-wormhole", relation = "partial", notes = "Works together with it. Its encryption has not been audited. No Tor support.", checked = "2026-12-26" },
+  { name = "croc", relation = "partial", notes = "Talks to magic-wormhole, not to croc.", checked = "2026-12-26" },
+]
+binaries = ["transfuse"]
+keywords = ["file transfer", "send files", "share files", "encrypted"]

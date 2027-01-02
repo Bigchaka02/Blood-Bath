@@ -1,0 +1,9 @@
+name = "btree"
+repository = "https://github.com/ishaan-jindal/btree"
+description = "Prints a folder and everything in it as a tree."
+category = "terminal"
+alternatives_to = [
+  { name = "tree", relation = "partial", notes = "Has the common options only, and short ones cannot be combined.", checked = "2026-12-26" },
+]
+binaries = ["btree"]
+keywords = ["directory tree", "list files"]

@@ -1,0 +1,12 @@
+name = "Bloodcovery"
+repository = "https://github.com/energyct/Bloodcovery"
+description = "Copies damaged disks and recovers deleted files from them, on the command line. Only reads the source."
+category = "system"
+alternatives_to = [
+  { name = "PhotoRec", relation = "partial", notes = "Much younger. Try it on a copy of the disk.", checked = "2027-01-01" },
+  { name = "TestDisk", relation = "partial", notes = "Recovers files and copies disks. Its page names no repair of partitions.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/energyct/Bloodcovery/HEAD/assets/bloodcovery.png"
+binaries = ["bloodcovery"]
+keywords = ["data recovery", "disk image", "undelete", "forensics"]
+package = "cli/package.blood"

@@ -1,0 +1,10 @@
+name = "uq"
+repository = "https://github.com/kaumnen/uq"
+description = "Queries, edits and converts YAML, JSON, XML, TOML and more, and keeps comments and layout."
+category = "terminal"
+alternatives_to = [
+  { name = "yq", relation = "partial", notes = "Has its own flags. It is new, so flags can change.", checked = "2026-12-26" },
+  { name = "jq", relation = "partial", notes = "Some parts of jq's language are missing.", checked = "2026-12-26" },
+]
+binaries = ["uq"]
+keywords = ["yaml", "json", "xml", "toml", "convert"]

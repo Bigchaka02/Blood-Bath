@@ -1,0 +1,13 @@
+name = "Hoofy Reader"
+repository = "https://github.com/HendryAvila/hoofy-reader"
+description = "Reads PDF, EPUB, MOBI, comics and Markdown, with highlights and notes beside the text."
+category = "productivity"
+alternatives_to = [
+  { name = "Foliate", relation = "partial", notes = "Keeps its own library and notes.", checked = "2027-01-01" },
+  { name = "Okular", relation = "partial", notes = "Made for reading and notes, which it keeps in its own library.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/HendryAvila/hoofy-reader/HEAD/assets/hoofy-logo.png"
+binaries = ["hoofy-reader"]
+gui = true
+keywords = ["ebook", "epub", "pdf", "comics", "annotations"]
+package = "app/desktop/package.blood"

@@ -1,0 +1,10 @@
+name = "bsort"
+repository = "https://github.com/anomalyco/blood"
+description = "Sorts text by fields, numbers or versions, and files larger than memory."
+category = "terminal"
+alternatives_to = [
+  { name = "sort", relation = "partial", notes = "Sorts by byte value only, not by your language's rules.", checked = "2026-12-26" },
+]
+binaries = ["bsort"]
+keywords = ["sort lines", "merge"]
+anomaly = "bsort"

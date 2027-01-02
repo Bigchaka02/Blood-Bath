@@ -1,0 +1,10 @@
+name = "bgrun"
+repository = "https://github.com/bethropolis/bgrun"
+description = "Runs programs in the background, waits until they are ready, and shows their output."
+category = "terminal"
+alternatives_to = [
+  { name = "PM2", relation = "partial", notes = "Has its own commands and settings.", checked = "2027-01-01" },
+]
+binaries = ["bgrun", "bgrun-daemon"]
+keywords = ["background", "process manager", "daemon", "logs"]
+package = "cli/package.blood"

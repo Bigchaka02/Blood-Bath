@@ -1,0 +1,12 @@
+name = "BloodScore"
+repository = "https://github.com/benclmnt/BloodScore"
+description = "Writes sheet music. Opens and saves MuseScore 4 files."
+category = "productivity"
+alternatives_to = [
+  { name = "MuseScore", relation = "partial", notes = "Version 0.1, so keep copies of your scores.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/benclmnt/BloodScore/HEAD/design/logo/downbeat/icon-256.png"
+binaries = ["bloodscore", "bscore"]
+gui = true
+keywords = ["music notation", "sheet music", "score"]
+package = "app/studio/package.blood"

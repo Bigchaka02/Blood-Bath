@@ -1,0 +1,10 @@
+name = "blood-dlp"
+repository = "https://github.com/icmedev/blood-dlp"
+description = "Downloads videos with yt-dlp's options. Tested on YouTube; most other sites are not checked yet. Needs glibc 2.39 on Linux."
+category = "productivity"
+alternatives_to = [
+  { name = "yt-dlp", relation = "partial", notes = "Does not read cookies from browsers or download comments, and sites other than YouTube are mostly untested.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/icmedev/blood-dlp/HEAD/docs/icon-512.png"
+binaries = ["blood-dlp"]
+keywords = ["video", "download", "youtube", "subtitles"]

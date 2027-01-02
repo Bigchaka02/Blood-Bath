@@ -1,0 +1,9 @@
+name = "bmmdc"
+repository = "https://github.com/jb381/bmmdc"
+description = "Draws Mermaid diagrams as SVG, PNG or PDF without a browser."
+category = "development"
+alternatives_to = [
+  { name = "mermaid-cli", relation = "partial", notes = "Draws 13 kinds of diagram. C4, architecture, requirement and ZenUML are missing.", checked = "2027-01-01" },
+]
+binaries = ["bmmdc"]
+keywords = ["mermaid", "diagram", "flowchart", "svg"]

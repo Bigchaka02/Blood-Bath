@@ -1,0 +1,10 @@
+name = "bcsv"
+repository = "https://github.com/anomalyco/blood"
+description = "Counts, selects, filters and converts CSV and TSV files, and jumps to any row of a large one."
+category = "data"
+alternatives_to = [
+  { name = "csvkit", relation = "partial", notes = "Works on CSV and TSV files only, without Excel files or SQL.", checked = "2026-12-26" },
+]
+binaries = ["bcsv"]
+keywords = ["csv", "tsv", "spreadsheet"]
+anomaly = "bcsv"

@@ -1,0 +1,11 @@
+name = "bdu"
+repository = "https://github.com/anomalyco/blood"
+description = "Shows what fills a disk, to browse and clean up or as a report for scripts. Reads and writes ncdu's files."
+category = "system"
+alternatives_to = [
+  { name = "ncdu", relation = "partial", notes = "Reads and writes ncdu's files, but has its own flags.", checked = "2026-12-26" },
+  { name = "du", relation = "partial", notes = "Lists the largest entries first and has its own flags.", checked = "2026-12-26" },
+]
+binaries = ["bdu"]
+keywords = ["disk usage", "disk space", "storage"]
+anomaly = "bdu"

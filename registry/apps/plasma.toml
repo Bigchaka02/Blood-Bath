@@ -1,0 +1,11 @@
+name = "Plasma"
+repository = "https://github.com/grierj/plasma"
+description = "A window for Matrix chat with encryption, spaces and threads. Its encryption has not been audited."
+category = "social"
+alternatives_to = [
+  { name = "Element", relation = "partial", notes = "Runs on Linux only, and its encryption is new and unaudited.", checked = "2026-12-26" },
+]
+binaries = ["plasma"]
+gui = true
+keywords = ["matrix", "chat", "encrypted chat"]
+package = "cmd/plasma/package.blood"

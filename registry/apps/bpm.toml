@@ -1,0 +1,11 @@
+name = "bpm"
+repository = "https://github.com/anomalyco/blood"
+description = "Lists every process, to sort, filter and stop, or prints one snapshot as text or JSON."
+category = "system"
+alternatives_to = [
+  { name = "top", relation = "partial", notes = "Has its own small set of keys and flags.", checked = "2026-12-26" },
+  { name = "ps", relation = "partial", notes = "Has its own flags.", checked = "2026-12-26" },
+]
+binaries = ["bpm"]
+keywords = ["process", "task manager", "kill"]
+anomaly = "bpm"

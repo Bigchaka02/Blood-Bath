@@ -1,0 +1,9 @@
+name = "hemo"
+repository = "https://github.com/KartikLabhshetwar/hemo"
+description = "Gives a port on your computer a public address, over a server of your own or a free, slow one that can read the traffic."
+category = "server"
+alternatives_to = [
+  { name = "ngrok", relation = "partial", notes = "You run the server yourself. Has no accounts, regions or paid support.", checked = "2027-01-01" },
+]
+binaries = ["hemo"]
+keywords = ["tunnel", "localhost", "webhook", "self-hosted"]

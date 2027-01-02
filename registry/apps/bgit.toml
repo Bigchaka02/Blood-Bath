@@ -1,0 +1,11 @@
+name = "bgit"
+repository = "https://github.com/wlkr-si/bgit"
+description = "Git's everyday commands, faster in big repositories. Stops and says so when it cannot do something."
+category = "development"
+alternatives_to = [
+  { name = "Git", relation = "partial", notes = "Lacks some commands and options, so keep git. Version 0.3.0 could lose work and was withdrawn.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/wlkr-si/bgit/HEAD/site/apple-touch-icon.png"
+binaries = ["bgit"]
+keywords = ["version control", "repository", "commit"]
+package = "cli/package.blood"

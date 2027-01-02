@@ -1,0 +1,15 @@
+name = "Isocratic"
+repository = "https://github.com/zaydiscold/isocratic"
+description = "Measures peaks in chromatography files: areas, calibration, amounts and system suitability. This is the command line version."
+category = "productivity"
+binaries = ["isocratic"]
+keywords = ["chromatography", "hplc", "science", "peaks"]
+package = "apps/cli/package.blood"
+
+[install.linux]
+type = "github-release"
+asset_pattern = "isocratic-cli-linux-*.tar.gz"
+
+[install.macos]
+type = "github-release"
+asset_pattern = "isocratic-cli-macos-arm64.tar.gz"

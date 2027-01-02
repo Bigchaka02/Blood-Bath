@@ -1,0 +1,12 @@
+name = "Bloodcast"
+repository = "https://github.com/ChloeVPin/Bloodcast"
+description = "Launcher that opens apps, finds files, calculates, and keeps your clipboard history in memory."
+category = "productivity"
+alternatives_to = [
+  { name = "Rofi", relation = "partial", notes = "Has its own settings and extensions.", checked = "2027-01-01" },
+  { name = "Raycast", relation = "partial", notes = "Runs its own extensions, not those made for Raycast.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/ChloeVPin/Bloodcast/HEAD/assets/icon.png"
+binaries = ["bloodcast"]
+gui = true
+keywords = ["launcher", "clipboard history", "calculator", "app search"]

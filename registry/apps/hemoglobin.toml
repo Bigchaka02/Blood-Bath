@@ -1,0 +1,11 @@
+name = "Hemoglobin"
+repository = "https://github.com/G-man3207/Hemoglobin"
+description = "Web browser with an engine of its own, which an AI agent can share with you. Also runs Playwright and Puppeteer tests without a window."
+category = "productivity"
+alternatives_to = [
+  { name = "Firefox", relation = "partial", notes = "A young engine, so some sites look wrong or do not work.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/G-man3207/Hemoglobin/HEAD/brand/icon.png"
+binaries = ["hemo"]
+gui = true
+keywords = ["web browser", "headless", "playwright", "puppeteer"]

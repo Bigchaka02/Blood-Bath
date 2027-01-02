@@ -1,0 +1,10 @@
+name = "iceblood"
+repository = "https://github.com/nicosuave/iceblood"
+description = "Queries Apache Iceberg tables and Parquet, ORC and Avro files with DuckDB's SQL."
+category = "data"
+alternatives_to = [
+  { name = "DuckDB", relation = "partial", notes = "Made for Iceberg tables. Some SQL is missing, such as SAVEPOINT and subqueries inside lambdas.", checked = "2026-12-26" },
+]
+binaries = ["iceblood"]
+keywords = ["sql", "iceberg", "parquet", "olap", "analytics"]
+package = "apps/iceblood/package.blood"

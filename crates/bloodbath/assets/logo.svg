@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="BloodBath">
+  <rect width="256" height="256" rx="58" fill="#200d0e"/>
+  <path d="M128 26C128 26 98 66 98 87a30 30 0 0 0 60 0C158 66 128 26 128 26Z" fill="#eb4340"/>
+  <path d="M46 138H210C210 184 190 206 160 206H96C66 206 46 184 46 138Z" fill="#fbcfca"/>
+  <path d="M84 200L74 226M172 200L182 226" fill="none" stroke="#f58a84" stroke-width="14" stroke-linecap="round"/>
+  <rect x="30" y="122" width="196" height="24" rx="12" fill="#f58a84"/>
+  <path d="M60 146H196V152C196 166 182 166 182 156C182 148 170 148 170 158V172C170 184 154 184 154 172V160C154 150 140 150 140 160C140 170 126 170 126 160C126 150 112 150 112 160V186C112 198 96 198 96 186V158C96 148 84 148 84 156C84 166 60 166 60 152Z" fill="#c92a30"/>
+  <g stroke-linecap="round" stroke-width="7">
+    <path d="M113 84a16 16 0 0 0 10 16" fill="none" stroke="#fbcfca"/>
+  </g>
+</svg>

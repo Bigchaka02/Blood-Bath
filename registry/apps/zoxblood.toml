@@ -1,0 +1,9 @@
+name = "zoxblood"
+repository = "https://github.com/isturiz/zoxblood"
+description = "Jumps to the folders you use most with a few letters. Shares zoxide's database."
+category = "terminal"
+alternatives_to = [
+  "zoxide",
+]
+binaries = ["zoxblood"]
+keywords = ["cd", "directories", "navigation", "shell"]

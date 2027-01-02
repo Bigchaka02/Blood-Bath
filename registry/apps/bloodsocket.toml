@@ -1,0 +1,9 @@
+name = "BloodSocket"
+repository = "https://github.com/Maraco91/BloodSocket"
+description = "WebSocket server for live updates in web apps. Speaks Pusher's protocol, so Laravel and Pusher clients work."
+category = "server"
+alternatives_to = [
+  { name = "Pusher", relation = "partial", notes = "You run it yourself. Experimental, with one server and no production use yet.", checked = "2027-01-01" },
+]
+binaries = ["bloodsocket"]
+keywords = ["websocket", "laravel", "realtime", "broadcast", "self-hosted"]

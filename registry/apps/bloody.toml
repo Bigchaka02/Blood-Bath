@@ -1,0 +1,12 @@
+name = "Bloody"
+repository = "https://github.com/madster456/bloody"
+description = "Builds a documentation website from Markdown or AsciiDoc, with search and a check for broken links."
+category = "development"
+alternatives_to = [
+  { name = "MkDocs", relation = "partial", notes = "Moves your pages over with a command, but not plugins or themes.", checked = "2027-01-01" },
+  { name = "Docusaurus", relation = "partial", notes = "Moves your pages over with a command, but not React components or plugins.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/madster456/bloody/HEAD/site/public/apple-touch-icon.png"
+binaries = ["bloody"]
+keywords = ["documentation", "static site", "markdown", "asciidoc"]
+package = "packages/cli/package.blood"

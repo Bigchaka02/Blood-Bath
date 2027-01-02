@@ -1,0 +1,9 @@
+name = "smear"
+repository = "https://github.com/alecharmon/smear"
+description = "Trims, converts and remuxes audio and video with FFmpeg's arguments. Passes what it cannot do to an installed FFmpeg."
+category = "productivity"
+alternatives_to = [
+  { name = "FFmpeg", relation = "partial", notes = "Does common jobs itself. The rest still needs FFmpeg installed.", checked = "2027-01-01" },
+]
+binaries = ["smear"]
+keywords = ["video", "audio", "convert", "transcode", "thumbnail"]

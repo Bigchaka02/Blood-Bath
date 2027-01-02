@@ -1,0 +1,9 @@
+name = "biopsy"
+repository = "https://github.com/AhmetSIRIM/biopsy"
+description = "Shows what is inside an Android APK, and what changed between two of them. Needs no Java."
+category = "development"
+alternatives_to = [
+  { name = "apkanalyzer", relation = "partial", notes = "Lacks three of its commands.", checked = "2027-01-01" },
+]
+binaries = ["biopsy"]
+keywords = ["android", "apk", "app size", "dex"]

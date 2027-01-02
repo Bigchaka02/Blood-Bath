@@ -1,0 +1,56 @@
+mod checksums;
+mod e2e;
+mod packages;
+mod programs;
+mod release_thanks;
+mod set_version;
+mod site_web;
+
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+const USAGE: &str = "usage:
+  cargo xtask set-version <version>   set the workspace version in Cargo.toml and Cargo.lock
+  cargo xtask e2e <path-to-bloodbath>  install, update and remove real applications
+  cargo xtask packages <tag> <target> <bloodbath> <out-dir>
+                                      build the .deb and .rpm packages with nFPM
+  cargo xtask site-web                build the website's browser code (Rust, as WebAssembly)
+                                      into target/site-web, for bloodbath-site
+  cargo xtask release-thanks <range>  print release notes that thank the people outside the
+                                      team whose merged pull requests are in a git range
+
+e2e installs into your own folders unless BLOODBATH_HOME points elsewhere. With CI set
+it also tests `replace`, which edits your shell profile. It never starts what it installs.
+
+site-web needs the wasm32-unknown-unknown target. It installs the wasm-bindgen CLI
+of the version Cargo.lock holds when that one is missing.
+
+release-thanks asks GitHub with the gh CLI which pull request each commit came from, for
+GITHUB_REPOSITORY or else Bigchaka02/Blood-Bath.
+
+packages takes nfpm from PATH, or on Linux downloads the pinned version and checks it.";
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        ["set-version", version] => set_version::run(&workspace_root(), version),
+        ["e2e", bloodbath] => e2e::run(Path::new(bloodbath)).map_err(|e| format!("FAILED: {e}")),
+        ["packages", tag, target, bloodbath, out] => {
+            packages::run(&workspace_root(), tag, target, Path::new(bloodbath), Path::new(out))
+        }
+        ["site-web"] => site_web::run(&workspace_root()),
+        ["release-thanks", range] => release_thanks::run(range),
+        _ => Err(USAGE.to_string()),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("{message}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn workspace_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}

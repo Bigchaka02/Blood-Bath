@@ -1,0 +1,11 @@
+name = "Aorta"
+repository = "https://github.com/aarushvan/Aorta"
+description = "Code editor with Visual Studio Code's shortcuts, themes and settings, without Electron."
+category = "development"
+alternatives_to = [
+  { name = "Visual Studio Code", relation = "partial", notes = "Runs no extensions that contain code. Themes and other extensions with only data work.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/aarushvan/Aorta/HEAD/mac/assets/AppIcon.png"
+binaries = ["aorta"]
+gui = true
+keywords = ["code editor", "ide", "text editor"]

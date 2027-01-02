@@ -1,0 +1,9 @@
+name = "bpip"
+repository = "https://github.com/tryalan-ai/bpip"
+description = "Installs Python packages with pip's commands, from one small program. Experimental."
+category = "development"
+alternatives_to = [
+  { name = "pip", relation = "partial", notes = "Does not install from Git, log in to private indexes or install from pylock.toml.", checked = "2027-01-01" },
+]
+binaries = ["bpip"]
+keywords = ["python", "packages", "pypi", "wheel"]

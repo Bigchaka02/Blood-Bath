@@ -1,0 +1,13 @@
+name = "veingrep"
+repository = "https://github.com/WickedSoftworks/veingrep"
+description = "Searches text in files with ripgrep's options. The command is vg."
+category = "terminal"
+alternatives_to = [
+  { name = "ripgrep", relation = "partial", notes = "Gives the same results but for a few differences that its page lists.", checked = "2027-01-01" },
+]
+binaries = ["vg"]
+keywords = ["grep", "search", "regex", "text search"]
+
+[install.linux]
+type = "github-release"
+asset_pattern = "vg-*-linux-*64.tar.gz"

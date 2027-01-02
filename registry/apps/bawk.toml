@@ -1,0 +1,10 @@
+name = "bawk"
+repository = "https://github.com/anomalyco/blood"
+description = "Runs POSIX awk programs over text files."
+category = "terminal"
+alternatives_to = [
+  { name = "awk", relation = "partial", notes = "Follows POSIX awk, without gawk's additions.", checked = "2026-12-26" },
+]
+binaries = ["bawk"]
+keywords = ["text processing", "columns", "gawk"]
+anomaly = "bawk"

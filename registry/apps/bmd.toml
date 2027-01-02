@@ -1,0 +1,10 @@
+name = "bmd"
+repository = "https://github.com/Steven-N/bmd"
+description = "Shows Markdown files: in a window with diagrams and live reload on a Mac, as text in the terminal on Linux."
+category = "productivity"
+alternatives_to = [
+  { name = "glow", relation = "partial", notes = "Shows formulas too, and diagrams in its Mac window.", checked = "2026-12-26" },
+  { name = "Typora", relation = "partial", notes = "Shows Markdown but cannot edit it. Its window is for the Mac only.", checked = "2026-12-26" },
+]
+binaries = ["bmd"]
+keywords = ["markdown", "mermaid", "latex", "preview"]

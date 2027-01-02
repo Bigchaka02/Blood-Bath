@@ -1,0 +1,9 @@
+name = "Cyclops"
+repository = "https://github.com/jimnguyendev/cyclops"
+description = "A headless browser that runs a page's scripts, takes screenshots and works with Puppeteer and Playwright."
+category = "development"
+alternatives_to = [
+  { name = "Google Chrome", relation = "partial", notes = "Has no window. No WebGL, audio or video, and some large sites show only in part.", checked = "2026-12-26" },
+]
+binaries = ["cyclops"]
+keywords = ["headless browser", "screenshot", "puppeteer", "playwright", "mcp"]

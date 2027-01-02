@@ -1,0 +1,9 @@
+name = "Leech"
+repository = "https://github.com/Xh4H/Leech"
+description = "Finds hidden pages and parameters of a website by trying names from a list. Only for systems you may test."
+category = "development"
+alternatives_to = [
+  { name = "ffuf", relation = "partial", notes = "Takes the familiar flags, not all of them.", checked = "2027-01-01" },
+]
+binaries = ["leech"]
+keywords = ["web fuzzer", "security testing", "pentest", "wordlist"]

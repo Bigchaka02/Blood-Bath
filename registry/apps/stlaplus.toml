@@ -1,0 +1,18 @@
+name = "sTLA+"
+repository = "https://github.com/vjeux/stlaplus"
+description = "The TLA+ tools without Java: the TLC model checker, the SANY parser, the PlusCal translator and TLATeX."
+category = "development"
+alternatives_to = [
+  "TLA+ tools",
+]
+icon = "https://raw.githubusercontent.com/vjeux/stlaplus/HEAD/site/assets/apple-touch-icon.png"
+binaries = ["stla"]
+keywords = ["model checker", "formal methods", "tlc", "pluscal"]
+
+[install.linux]
+type = "github-release"
+asset_pattern = "stla-linux-*.tar.gz"
+
+[install.macos]
+type = "github-release"
+asset_pattern = "stla-macos-arm64.tar.gz"

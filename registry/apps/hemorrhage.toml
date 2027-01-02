@@ -1,0 +1,10 @@
+name = "hemorrhage"
+repository = "https://github.com/consolelabs/hemorrhage"
+description = "Shows what fills a Mac's disk, in the terminal, and removes what you choose. Nothing goes until you confirm."
+category = "system"
+alternatives_to = [
+  { name = "CleanMyMac", relation = "partial", notes = "Cleans and uninstalls, in the terminal.", checked = "2027-01-01" },
+  { name = "ncdu", relation = "partial", notes = "Shows folders by size with its analyze command. Has its own keys.", checked = "2027-01-01" },
+]
+binaries = ["hemorrhage"]
+keywords = ["disk space", "cleaner", "cache", "uninstall"]

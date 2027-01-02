@@ -1,0 +1,12 @@
+name = "BloodTo"
+repository = "https://github.com/CharcherGit/BloodTo"
+description = "Converts audio, video, pictures, documents and data on your own computer, in a page in your browser."
+category = "productivity"
+alternatives_to = [
+  { name = "FFmpeg", relation = "partial", notes = "Knows 57 formats and far fewer options.", checked = "2027-01-01" },
+  { name = "ImageMagick", relation = "partial", notes = "Made to convert. Has far fewer options.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/CharcherGit/BloodTo/HEAD/assets/icon-256.png"
+binaries = ["bloodto"]
+keywords = ["convert", "audio", "video", "images", "documents"]
+package = "app/package.blood"

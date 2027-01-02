@@ -1,0 +1,11 @@
+name = "Bloodshot"
+repository = "https://github.com/anomalyco/bloodshot"
+description = "A film studio in code: 3D, simulation, motion graphics, editing and sound. Needs the Blood compiler to make a film."
+category = "productivity"
+alternatives_to = [
+  { name = "Blender", relation = "partial", notes = "Films are written in code, not in a window.", checked = "2026-12-26" },
+  { name = "Remotion", relation = "partial", notes = "Scenes are written in Blood, not React.", checked = "2026-12-26" },
+]
+binaries = ["bloodshot"]
+keywords = ["video", "3d", "path tracing", "motion graphics", "animation"]
+package = "src/package.blood"

@@ -1,0 +1,11 @@
+name = "bnpm"
+repository = "https://github.com/kumarrishav/bnpm"
+description = "Installs Node.js packages fast and blocks their scripts unless you allow them. Experimental."
+category = "development"
+alternatives_to = [
+  { name = "npm", relation = "partial", notes = "Not for production yet, and publishing is limited.", checked = "2027-01-01" },
+  { name = "pnpm", relation = "partial", notes = "Not for production yet, and publishing is limited.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/kumarrishav/bnpm/HEAD/docs/public/logo.png"
+binaries = ["bnpm"]
+keywords = ["node", "javascript", "packages", "node_modules"]

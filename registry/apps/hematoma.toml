@@ -1,0 +1,10 @@
+name = "Hematoma"
+repository = "https://github.com/imranbarbhuiya/hematoma"
+description = "Collects the errors of your apps, groups them and tells you about new ones. Keeps everything in one SQLite file."
+category = "server"
+alternatives_to = [
+  { name = "Sentry", relation = "partial", notes = "Keeps errors only: no tracing, profiling or session replay. Works with Sentry's SDKs.", checked = "2027-01-01" },
+]
+binaries = ["hematoma"]
+keywords = ["error tracking", "crash reports", "issues", "self-hosted"]
+package = "apps/hematoma/package.blood"

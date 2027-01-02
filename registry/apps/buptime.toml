@@ -1,0 +1,9 @@
+name = "buptime"
+repository = "https://github.com/BenMcH/buptime"
+description = "Watches your websites and servers, sends alerts and shows public status pages."
+category = "server"
+alternatives_to = [
+  { name = "Uptime Kuma", relation = "partial", notes = "Smaller. Can import your monitors and their history.", checked = "2027-01-01" },
+]
+binaries = ["buptime"]
+keywords = ["monitoring", "status page", "ping", "self-hosted"]

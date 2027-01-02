@@ -1,0 +1,11 @@
+name = "Bloodstone"
+repository = "https://github.com/TPAteeq/bloodstone"
+description = "Opens an Obsidian vault in a small Mac app. An early alpha, so keep a backup of your notes."
+category = "productivity"
+alternatives_to = [
+  { name = "Obsidian", relation = "partial", notes = "Plugins and themes made for Obsidian do not run, and there is no sync.", checked = "2027-01-01" },
+]
+binaries = ["bloodstone"]
+gui = true
+keywords = ["notes", "markdown", "vault", "tasks"]
+package = "app/package.blood"

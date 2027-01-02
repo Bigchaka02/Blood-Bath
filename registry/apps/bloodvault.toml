@@ -1,0 +1,10 @@
+name = "BloodVault"
+repository = "https://github.com/DevModee/BloodVault"
+description = "Markdown notes in a folder, with backlinks, tags and fast search. Opens Obsidian vaults as they are."
+category = "productivity"
+alternatives_to = [
+  { name = "Obsidian", relation = "partial", notes = "Runs only the plugins whose commands edit the open note. The map view of Bases is missing.", checked = "2027-01-01" },
+]
+binaries = ["bloodvault"]
+gui = true
+keywords = ["notes", "markdown", "wiki", "backlinks"]

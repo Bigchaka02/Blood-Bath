@@ -1,0 +1,9 @@
+name = "gyrase"
+repository = "https://github.com/zaydiscold/gyrase"
+description = "Searches, aligns, translates and cleans up DNA and protein files."
+category = "data"
+alternatives_to = [
+  { name = "BLAST", relation = "partial", notes = "Searches protein databases only, and needs more memory than BLAST.", checked = "2026-12-26" },
+]
+binaries = ["gyrase"]
+keywords = ["bioinformatics", "protein", "dna", "fasta", "alignment"]

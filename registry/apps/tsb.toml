@@ -1,0 +1,9 @@
+name = "tsb"
+repository = "https://github.com/pc-style/tsb"
+description = "Checks and compiles TypeScript with the options and errors of TypeScript 7.1.2, and serves editors."
+category = "development"
+alternatives_to = [
+  { name = "TypeScript", relation = "partial", notes = "New, so its author says to try it beside tsc first. A few editor features are missing.", checked = "2026-12-26" },
+]
+binaries = ["tsb"]
+keywords = ["typescript", "tsc", "type checker", "language server"]

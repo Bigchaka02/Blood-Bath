@@ -1,0 +1,10 @@
+name = "ir"
+repository = "https://github.com/medmo13/ir"
+description = "Installs Python packages and sets up environments. Tested on Linux x86-64 only."
+category = "development"
+alternatives_to = [
+  { name = "uv", relation = "partial", notes = "Much younger, and not checked on as many projects.", checked = "2027-01-01" },
+]
+binaries = ["ir"]
+keywords = ["python", "packages", "virtual environment"]
+package = "cli/package.blood"

@@ -1,0 +1,12 @@
+name = "Bloodwork"
+repository = "https://github.com/needle-tools/bloodwork"
+description = "Draws your Mac's Git projects as cells sized by disk space, and shows what fills your disk."
+category = "system"
+alternatives_to = [
+  { name = "DaisyDisk", relation = "partial", notes = "Made for Git projects, not for every folder.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/needle-tools/bloodwork/HEAD/docs/icon.png"
+binaries = ["bloodwork"]
+gui = true
+keywords = ["disk space", "git", "projects", "menu bar"]
+package = "bloodwork/package.blood"

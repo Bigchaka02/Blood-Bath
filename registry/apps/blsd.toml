@@ -1,0 +1,10 @@
+name = "blsd"
+repository = "https://github.com/stolinski/blsd"
+description = "Lists files with colours, icons and a tree view, like lsd."
+category = "terminal"
+alternatives_to = [
+  { name = "lsd", relation = "partial", notes = "A first version by another author.", checked = "2027-01-01" },
+  { name = "ls", relation = "partial", notes = "Has lsd's options, which differ from those of ls.", checked = "2027-01-01" },
+]
+binaries = ["blsd"]
+keywords = ["list files", "tree", "icons", "directory"]

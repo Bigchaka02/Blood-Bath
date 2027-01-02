@@ -1,0 +1,10 @@
+name = "bloodparse"
+repository = "https://github.com/doug-andrade/bloodparse"
+description = "Turns PDFs, scans, Word, Excel and PowerPoint files into Markdown, text or JSON on your own computer. Early work."
+category = "productivity"
+alternatives_to = [
+  { name = "MarkItDown", relation = "partial", notes = "Reads fewer kinds of file, such as no audio.", checked = "2027-01-01" },
+  { name = "Pandoc", relation = "partial", notes = "Only reads documents into Markdown, text or JSON. Writes no Word or PDF files.", checked = "2027-01-01" },
+]
+binaries = ["bloodparse"]
+keywords = ["pdf", "ocr", "docx", "markdown", "convert"]

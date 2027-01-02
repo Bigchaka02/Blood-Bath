@@ -1,0 +1,10 @@
+name = "bloodorrent"
+repository = "https://github.com/DmarshalTU/bloodorrent"
+description = "BitTorrent client for the terminal, with magnet links. Can also run in the background and be used from a browser."
+category = "terminal"
+alternatives_to = [
+  { name = "Transmission", relation = "partial", notes = "Runs in the terminal or a browser. Its own encryption for trackers has not been audited.", checked = "2027-01-01" },
+  { name = "rTorrent", relation = "partial", notes = "Has its own settings.", checked = "2027-01-01" },
+]
+binaries = ["bloodorrent"]
+keywords = ["torrent", "magnet", "download", "p2p"]

@@ -1,0 +1,9 @@
+name = "Vamplifier"
+repository = "https://github.com/jackspiering/vamplifier"
+description = "Plays more than a hundred lossless internet radio stations in the terminal, without changing the sound."
+category = "terminal"
+alternatives_to = [
+  { name = "PyRadio", relation = "partial", notes = "Plays only lossless FLAC stations.", checked = "2027-01-01" },
+]
+binaries = ["vamplifier"]
+keywords = ["internet radio", "flac", "music", "hi-fi"]

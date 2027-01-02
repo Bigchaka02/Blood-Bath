@@ -1,0 +1,13 @@
+name = "blood-stt"
+repository = "https://github.com/forktheseguys/blood-stt"
+description = "Turns speech into text on your own computer with TinyASR, Whisper, Parakeet, Canary or Cohere Transcribe models."
+category = "productivity"
+alternatives_to = [
+  { name = "whisper.cpp", relation = "partial", notes = "Runs on fewer graphics cards and systems.", checked = "2027-01-01" },
+]
+binaries = ["blood-stt"]
+keywords = ["speech to text", "transcription", "dictation", "whisper", "offline"]
+
+[install.linux]
+type = "github-release"
+asset_pattern = "blood-stt-linux-x64.tar.gz"

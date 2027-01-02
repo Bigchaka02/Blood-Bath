@@ -1,0 +1,9 @@
+name = "batuin"
+repository = "https://github.com/minpeter/batuin"
+description = "Keeps your shell history in Atuin's database and finds old commands as you type. Works with Atuin's sync servers."
+category = "terminal"
+alternatives_to = [
+  { name = "Atuin", relation = "partial", notes = "Its AI chat and stored output are simplified.", checked = "2026-12-26" },
+]
+binaries = ["batuin"]
+keywords = ["shell history", "ctrl-r", "sync"]

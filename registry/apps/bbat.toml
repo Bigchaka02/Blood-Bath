@@ -1,0 +1,11 @@
+name = "bbat"
+repository = "https://github.com/anomalyco/blood"
+anomaly = "bbat"
+description = "Shows files with coloured code, line numbers and Git changes, with bat's options."
+category = "terminal"
+alternatives_to = [
+  { name = "bat", relation = "partial", notes = "Colours 24 languages, which is fewer.", checked = "2027-01-01" },
+  { name = "cat", relation = "partial", notes = "Adds colours and a pager on a terminal. A plain copy in a pipe.", checked = "2027-01-01" },
+]
+binaries = ["bbat"]
+keywords = ["syntax highlighting", "pager", "view files"]

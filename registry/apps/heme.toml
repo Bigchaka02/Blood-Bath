@@ -1,0 +1,19 @@
+name = "heme"
+repository = "https://github.com/DuoSRX/heme"
+description = "Resizes and converts pictures: JPEG, PNG, WebP, AVIF, HEIC, GIF and more."
+category = "development"
+alternatives_to = [
+  { name = "ImageMagick", relation = "partial", notes = "Made to resize and convert. Has its own commands.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/DuoSRX/heme/HEAD/assets/logo.png"
+binaries = ["heme"]
+keywords = ["images", "resize", "avif", "webp", "heic"]
+package = "pkg/cli/package.blood"
+
+[install.linux]
+type = "github-release"
+asset_pattern = "heme-v*-linux-*.tar.gz"
+
+[install.macos]
+type = "github-release"
+asset_pattern = "heme-v*-macos-arm64.tar.gz"

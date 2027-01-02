@@ -1,0 +1,38 @@
+// The website and its API, on one address. Deployed by .github/workflows/site.yml.
+// The address is `SITE` in crates/core/src/api.rs; a test checks that the
+// routes and the base path here agree with it.
+{
+  "name": "bloodbath",
+  "main": "build/index.js",
+  "compatibility_date": "2026-12-16",
+  // Without this flag a browser that opens an address of the API itself gets
+  // the 404 page: for page visits Cloudflare would not ask the Worker.
+  "compatibility_flags": ["assets_navigation_has_no_effect"],
+  // CI builds in another job and sets BLOODBATH_PREBUILT, so the deploy job
+  // (which holds the token) runs no build scripts. That job reads this file
+  // from the commit, not from what the build made.
+  "build": {
+    "command": "[ -n \"$BLOODBATH_PREBUILT\" ] || (cargo install -q worker-build@0.9.0 && worker-build --release)"
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+  // Nothing else on the domain reaches this Worker.
+  "routes": [
+    { "pattern": "hadeychaker.com/bloodbath", "zone_name": "hadeychaker.com" },
+    { "pattern": "hadeychaker.com/bloodbath/*", "zone_name": "hadeychaker.com" }
+  ],
+  // What bloodbath-site wrote. Served without running the Worker, which gets
+  // the requests that match no file.
+  "assets": {
+    "directory": "../_site",
+    "base_path": "/bloodbath",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page"
+  },
+  "cache": { "enabled": false },
+  "ratelimits": [
+    { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }
+  ],
+  // No request logs: queries are not recorded.
+  "observability": { "enabled": false }
+}

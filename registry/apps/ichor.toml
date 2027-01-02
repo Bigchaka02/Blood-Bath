@@ -1,0 +1,12 @@
+name = "Ichor"
+repository = "https://github.com/sendilkumarn/ichor"
+description = "Terminal with splits, tabs, workspaces and inline images, in the colours of blood. Needs a Vulkan driver on Linux."
+category = "terminal"
+alternatives_to = [
+  { name = "Ghostty", relation = "partial", notes = "Has its own settings file. Version 0.1.", checked = "2027-01-01" },
+  { name = "iTerm2", relation = "partial", notes = "Has its own settings file. Version 0.1.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/sendilkumarn/ichor/HEAD/docs/images/ichor-icon.png"
+binaries = ["ichor"]
+gui = true
+keywords = ["terminal emulator", "tabs", "splits", "gpu"]

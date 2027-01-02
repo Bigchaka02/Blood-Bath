@@ -1,0 +1,12 @@
+name = "Transfuse"
+repository = "https://github.com/s-kris/transfuse"
+description = "API client that opens Postman and Bruno collections and OpenAPI files. No account. The Linux version is a beta and needs glibc 2.38."
+category = "development"
+alternatives_to = [
+  { name = "Postman", relation = "partial", notes = "Imports its collections. Teams share a folder through Git instead of an account.", checked = "2027-01-01" },
+  { name = "Bruno", relation = "partial", notes = "Imports its collections. Version 0.x, so keep a copy of requests you cannot lose.", checked = "2027-01-01" },
+]
+icon = "https://raw.githubusercontent.com/s-kris/transfuse/HEAD/assets/transfuse.png"
+binaries = ["transfuse"]
+gui = true
+keywords = ["http", "rest", "api client", "grpc", "openapi"]

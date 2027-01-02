@@ -1,0 +1,9 @@
+name = "bliggity"
+repository = "https://github.com/Den1zzDev/bliggity"
+description = "A terminal window for Git: stage, commit, rebase and solve conflicts with a few keys. A fork of ziggity."
+category = "development"
+alternatives_to = [
+  { name = "lazygit", relation = "partial", notes = "Cannot manage worktrees, and has fewer ways to stage and patch.", checked = "2026-12-26" },
+]
+binaries = ["bliggity"]
+keywords = ["git", "rebase", "merge conflict"]
