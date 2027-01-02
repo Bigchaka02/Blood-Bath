@@ -3,9 +3,9 @@ name: Site
 # Builds the website from the published index, and the Worker that answers its
 # API (worker/), and deploys both to Cloudflare as one: a new index is a new
 # deployment. Asleep until the repository variables BLOODBATH_LIVE and
-# BLOODBATH_SITE are both "true". Before that it runs by hand only, once the
-# Registry workflow published an index. It deploys from main, and only when the
-# secret CLOUDFLARE_API_TOKEN is set; worker/README.md says what that may do.
+# BLOODBATH_SITE are both "true". Before that it runs by hand only. It deploys
+# from main, and only when the secret CLOUDFLARE_API_TOKEN is set;
+# worker/README.md says what that may do.
 on:
   workflow_run:
     workflows: [Registry]
@@ -57,13 +57,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BLOODBATH_PICTURES: require
         run: |
-          # The Registry workflow replaces this asset with --clobber, which
-          # leaves a moment without it.
-          for i in 1 2 3 4 5; do
-            gh release download registry -p index.json --clobber && break
-            [ "$i" = 5 ] && exit 1
-            sleep 10
-          done
+          # Before the Registry workflow published its first index there is only
+          # the one in the repository, which VirusTotal has not scanned.
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -qx registry <<< "$releases"; then
+            # Registry replaces this asset with --clobber, which leaves a
+            # moment without it.
+            for i in 1 2 3 4 5; do
+              gh release download registry -p index.json --clobber && break
+              [ "$i" = 5 ] && exit 1
+              sleep 10
+            done
+          else
+            echo "::warning::No index is published yet: the website shows registry/index.json, which has no scans."
+            cp registry/index.json index.json
+          fi
           BLOODBATH_STARS=$(gh api "repos/$GITHUB_REPOSITORY" --jq .stargazers_count || true)
           # Authors of merged pull requests, most first, then anyone else
           # GitHub counts commits for. bloodbath-site leaves out the team and bots.

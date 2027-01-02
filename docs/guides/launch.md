@@ -184,7 +184,7 @@ From now on the workflows run by themselves, and a pull request that adds an app
 
 Stages 1 to 11 work without this. One Cloudflare Worker serves the website and the API at `https://hadeychaker.com/bloodbath`, for now. The rest of the domain stays with the website that is there ([who answers what](../../worker/README.md#who-answers-what)). The programs contain the address, so to use another one, [move it](../DEVELOPMENT.md#move-to-another-address) before the first release.
 
-Do stage 4 first: the website is built from the published index.
+This can be done right after stage 1. Until stage 4 published an index, the website shows the one in the repository, which VirusTotal has not scanned, and the run says so in a warning.
 
 1. In Cloudflare, open the DNS records of `hadeychaker.com`. The domain's record must be **Proxied**, or nothing reaches the Worker.
 2. Make a Cloudflare API token with these three permissions and no others:
